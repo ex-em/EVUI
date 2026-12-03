@@ -33,6 +33,7 @@
 
 ### 운영상 유의점
 
+- provenance 검증을 위해 package.json 의 `repository.url` 이 실제 저장소와 일치해야 한다. 이 필드가 없어 3.26.1 의 `npm stage publish` 가 E422 로 거절됐다. 3.26.1 은 GitHub Release 로만 존재하고 npm 에는 없다. 필드를 추가한 3.26.2 부터 npm 에 올라간다.
 - GitHub Release 와 태그는 npm 승인 전에 생성된다. "GitHub Release 생성 = npm 대기실 등록" 이고 공개는 승인 후다.
 - npm 에서 거절하면 GitHub 에는 해당 버전 태그가 남는다. 다음 fix/feat 커밋으로 새 버전을 내면 된다.
 
