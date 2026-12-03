@@ -6,6 +6,10 @@
   "license": "MIT",
   "type": "module",
   "homepage": ".",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ex-em/EVUI.git"
+  },
   "scripts": {
     "lint": "eslint src --fix",
     "format": "prettier --write \"src/**/*.{js,vue,scss,css,json}\" \"docs/**/*.{js,vue,scss,css,json}\" \"*.{js,cjs,json,md}\"",
