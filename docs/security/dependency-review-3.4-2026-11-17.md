@@ -97,7 +97,7 @@
 
 - GitHub에서 비활성화된 actions-cool/issues-helper 3개 작업은 공식 github-script와 로컬 코드로 대체했다. 이슈 라벨·3일 후 닫기·작성자 활동 시 라벨 제거를 테스트 5개로 확인했다.
 - 문서 배포 브랜치는 3.4를 유지하고 소스·잠금 파일·Vite 설정도 트리거에 포함한다. 기존 dist로 배포하며 작업용 GITHUB_TOKEN을 쓴다.
-- 릴리스의 기존 RELEASE_TOKEN/NPM_TOKEN과 수동 branch/dry-run 흐름을 유지한다. checkout에 자격 증명을 남기지 않고 semantic-release가 릴리스용 토큰을 사용한다. 실제 배포는 실행하지 않았다.
+- 릴리스의 기존 RELEASE_TOKEN/NPM_TOKEN과 수동 branch/dry-run 흐름을 유지한다. checkout에 자격 증명을 남기지 않고 semantic-release가 릴리스용 토큰을 사용한다. 실제 배포는 실행하지 않았다. **2026-12-02 후속:** NPM_TOKEN 을 제거하고 npm Trusted Publishing(OIDC)·`release` 환경 게이트로 전환했다. [release-hardening-3.4-2026-12-02.md](./release-hardening-3.4-2026-12-02.md) 참고.
 - commitlint는 즉석 npm install 대신 잠금 파일로 설치하고 SHA를 환경 변수로 전달한다.
 - self-hosted 메시지 relay에는 코드 checkout을 추가하지 않았다. 원본 저장소에서만 실행하고 URL이 없으면 건너뛰며 HTTP 연결·전송 시간을 제한한다. relay를 수동 실행하거나 메시지를 보내지 않았다.
 - 단위/브라우저 작업을 유지하고 보안·운영 audit·API 문서·양쪽 빌드·보안 스크립트 테스트를 CI에 추가했다. 주간 검사와 3.4 대상 Dependabot도 추가했다.
