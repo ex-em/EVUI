@@ -1,23 +1,43 @@
 const { spawnSync } = require('node:child_process');
 
 // npm ships these dependencies inside its tarball. npm overrides cannot replace
-// them. Keep the exception tied to the two advisory IDs, exact bundled paths,
-// and moderate severity; unrelated packages and future advisories must fail.
+// them. Each exception is tied to one advisory ID, the exact bundled path, and
+// the exact severity; unrelated packages, future advisories, and severity
+// changes must fail. Remove an entry once npm bundles a patched version.
+// Review history: docs/security/dependency-review-3.4-2026-11-17.md,
+// docs/security/audit-bundled-npm-3.4-2026-12-03.md
+const bundled = (name, severity, ids) =>
+  ids.map((id) => [
+    `https://github.com/advisories/${id}`,
+    { name, severity, node: `node_modules/npm/node_modules/${name}` },
+  ]);
+
 const knownBundledAdvisories = new Map([
-  [
-    'https://github.com/advisories/GHSA-3g3m-2fjr-6pw4',
-    {
-      name: 'glob',
-      node: 'node_modules/npm/node_modules/glob',
-    },
-  ],
-  [
-    'https://github.com/advisories/GHSA-g3hv-75wg-m249',
-    {
-      name: 'minimatch',
-      node: 'node_modules/npm/node_modules/minimatch',
-    },
-  ],
+  ...bundled('glob', 'moderate', ['GHSA-3g3m-2fjr-6pw4', 'GHSA-qxr8-q827-836c']),
+  ...bundled('minimatch', 'moderate', ['GHSA-g3hv-75wg-m249', 'GHSA-c859-jr93-m5j4']),
+  // npm <=12.2.3 bundles tar 7.5.22. Fixes land in tar >=8.0.2.
+  ...bundled('tar', 'moderate', ['GHSA-p96f-8xj2-g85p']),
+  ...bundled('tar', 'high', [
+    'GHSA-25mm-r35j-6hgm',
+    'GHSA-3wwj-8j6r-q339',
+    'GHSA-4pf9-5fpx-xmr6',
+    'GHSA-6wwr-g865-f46r',
+    'GHSA-72fp-85cc-g945',
+    'GHSA-7c32-79xj-j3jp',
+    'GHSA-98v3-7xjr-fg83',
+    'GHSA-9hmx-4f52-v64x',
+    'GHSA-ffhw-4r4q-5cwv',
+    'GHSA-gvrf-jx37-rjv5',
+    'GHSA-hqgx-p3r3-2cfg',
+    'GHSA-jmj2-9c5q-vw73',
+    'GHSA-mhqm-9wj8-w7r4',
+    'GHSA-mpg7-vg3p-wc3m',
+    'GHSA-ph3c-p786-j4rp',
+    'GHSA-qv2w-fc3h-pm27',
+    'GHSA-rgjp-p5j7-w36x',
+    'GHSA-wpwg-r92p-fjjh',
+    'GHSA-xm6h-2993-3ch9',
+  ]),
 ]);
 
 function evaluateAudit(report) {
@@ -32,7 +52,7 @@ function evaluateAudit(report) {
       const allowed =
         exception &&
         exception.name === name &&
-        advisory.severity === 'moderate' &&
+        advisory.severity === exception.severity &&
         entry.nodes.length > 0 &&
         entry.nodes.every((node) => node === exception.node);
       (allowed ? known : unexpected).push({
@@ -75,4 +95,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { evaluateAudit };
+module.exports = { evaluateAudit, knownBundledAdvisories };
