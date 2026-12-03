@@ -1,3 +1,10 @@
+## [3.26.1](https://github.com/ex-em/EVUI/compare/3.26.0...3.26.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **release:** npm 배포를 staged publishing 으로 전환하고 빌드를 버전 갱신 뒤로 옮긴다 ([a849de4](https://github.com/ex-em/EVUI/commit/a849de418900c79acf62f58c62688aafdc6bd1a0))
+
 # [3.26.0](https://github.com/ex-em/EVUI/compare/3.25.0...3.26.0) (2026-11-27)
 
 
