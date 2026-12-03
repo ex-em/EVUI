@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { evaluateAudit } = require('./audit-dependencies.cjs');
+const { evaluateAudit, knownBundledAdvisories } = require('./audit-dependencies.cjs');
 const url = 'https://github.com/advisories/GHSA-g3hv-75wg-m249';
 const report = (nodes, advisory = { url, severity: 'moderate' }) => ({
   metadata: {},
@@ -38,6 +38,49 @@ test('fails if severity increases', () => {
     report(['node_modules/npm/node_modules/minimatch'], { url, severity: 'high' }),
   );
   assert.equal(result.unexpected.length, 1);
+});
+test('accepts a listed high-severity advisory in the bundled tar', () => {
+  const result = evaluateAudit({
+    metadata: {},
+    vulnerabilities: {
+      tar: {
+        nodes: ['node_modules/npm/node_modules/tar'],
+        via: [{ url: 'https://github.com/advisories/GHSA-mpg7-vg3p-wc3m', severity: 'high' }],
+      },
+    },
+  });
+  assert.equal(result.known.length, 1);
+  assert.equal(result.unexpected.length, 0);
+});
+test('fails a bundled tar advisory whose severity becomes critical', () => {
+  const result = evaluateAudit({
+    metadata: {},
+    vulnerabilities: {
+      tar: {
+        nodes: ['node_modules/npm/node_modules/tar'],
+        via: [{ url: 'https://github.com/advisories/GHSA-mpg7-vg3p-wc3m', severity: 'critical' }],
+      },
+    },
+  });
+  assert.equal(result.unexpected.length, 1);
+});
+test('fails a listed tar advisory under a different package name', () => {
+  const result = evaluateAudit({
+    metadata: {},
+    vulnerabilities: {
+      'cross-spawn': {
+        nodes: ['node_modules/npm/node_modules/tar'],
+        via: [{ url: 'https://github.com/advisories/GHSA-mpg7-vg3p-wc3m', severity: 'high' }],
+      },
+    },
+  });
+  assert.equal(result.unexpected.length, 1);
+});
+test('every exception targets a path inside the npm bundle', () => {
+  for (const [, exception] of knownBundledAdvisories) {
+    assert.equal(exception.node, `node_modules/npm/node_modules/${exception.name}`);
+    assert.ok(['low', 'moderate', 'high'].includes(exception.severity));
+  }
 });
 test('fails incomplete reports and unexplained vulnerable package chains', () => {
   assert.throws(() => evaluateAudit({ error: { code: 'ENOTFOUND' } }));
