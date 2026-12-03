@@ -23,11 +23,15 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # 릴리즈 시크릿은 저장소 레벨이 아니라 `release` 환경에만 둔다.
+    # 환경에 배포 브랜치 정책(3.4)과 필수 승인자를 걸어 두면
+    # 임의 브랜치의 워크플로우가 시크릿을 꺼내 가는 경로가 막힌다.
+    environment: release
     permissions:
       contents: write
       issues: write
       pull-requests: write
-      id-token: write
+      id-token: write # npm Trusted Publishing(OIDC) 용 - 장기 NPM_TOKEN 을 쓰지 않는다
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,19 +46,23 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Install dependencies
         run: npm ci --strict-peer-deps
 
-      - name: Build
-        run: npm run build:lib
+      # 태그·GitHub Release 를 만들기 전에 막아야 한다. npm stage 는 11.15.0 부터 지원한다.
+      - name: Verify npm supports staged publishing
+        run: |
+          NPM_VERSION="$(npm --version)"
+          node -e "process.exit(require('semver').gte(process.argv[1], '11.15.0') ? 0 : 1)" "$NPM_VERSION" \
+            || { echo "::error::npm $NPM_VERSION 는 staged publishing 을 지원하지 않는다 (11.15.0 이상 필요)"; exit 1; }
+          echo "npm $NPM_VERSION"
 
+      # semantic-release 는 버전 결정·package.json 갱신·CHANGELOG·태그·GitHub Release 만 맡는다.
+      # npm 업로드는 .releaserc.json 의 npmPublish:false 로 끄고 아래 stage 단계에서 한다.
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           RELEASE_DRY_RUN: ${{ inputs.dry-run }}
         run: |
           if [ "$RELEASE_DRY_RUN" = 'true' ]; then
@@ -62,3 +70,43 @@ jobs:
           else
             npx --no -- semantic-release
           fi
+
+      # src/main.js 가 package.json 의 version 을 번들에 넣으므로 버전을 올린 뒤에 빌드한다.
+      - name: Build
+        run: npm run build:lib
+
+      # npm 에는 바로 공개하지 않고 대기실(staged)에 올린다.
+      # npm maintainer 가 npmjs.com 에서 2FA 로 승인해야 공개된다.
+      # 사전 조건: npmjs.com > evui > Trusted Publisher 에
+      #   ex-em / EVUI / release.yml / environment=release 를 등록할 것.
+      - name: Stage publish to npm
+        env:
+          RELEASE_DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          NAME="$(node -p "require('./package.json').name")"
+          VERSION="$(node -p "require('./package.json').version")"
+
+          if [ "$RELEASE_DRY_RUN" = 'true' ]; then
+            npm stage publish --provenance --dry-run
+            exit 0
+          fi
+
+          # 이번 실행(또는 직전에 실패한 실행)이 만든 릴리스 커밋 위에 있을 때만 올린다.
+          if ! git tag --points-at HEAD | grep -qxF "$VERSION"; then
+            echo "새 릴리스가 없어 npm 단계를 건너뛴다."
+            exit 0
+          fi
+          if [ -n "$(npm view "$NAME@$VERSION" version 2>/dev/null)" ]; then
+            echo "$NAME@$VERSION 은 이미 공개돼 있어 건너뛴다."
+            exit 0
+          fi
+
+          npm stage publish --provenance
+
+          {
+            echo "## npm 승인 대기: $NAME@$VERSION"
+            echo
+            echo "npm maintainer 가 아래 페이지의 Staged Packages 탭에서 2FA 로 승인해야 공개된다."
+            echo
+            echo "https://www.npmjs.com/package/$NAME"
+          } >> "$GITHUB_STEP_SUMMARY"
