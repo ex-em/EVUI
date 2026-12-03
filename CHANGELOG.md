@@ -1,3 +1,10 @@
+## [3.26.2](https://github.com/ex-em/EVUI/compare/3.26.1...3.26.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **package:** npm provenance 검증에 필요한 repository 필드를 추가한다 ([62b0d27](https://github.com/ex-em/EVUI/commit/62b0d27eaf06718c1d7985370d382b39d1547e6e))
+
 ## [3.26.1](https://github.com/ex-em/EVUI/compare/3.26.0...3.26.1) (2026-12-03)
 
 
