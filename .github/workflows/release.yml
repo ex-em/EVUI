@@ -87,7 +87,10 @@ jobs:
           VERSION="$(node -p "require('./package.json').version")"
 
           if [ "$RELEASE_DRY_RUN" = 'true' ]; then
-            npm stage publish --provenance --dry-run
+            # dry-run 에서는 semantic-release 가 버전을 올리지 않는다. npm 은 --dry-run 에서도
+            # 이미 공개된 버전이면 거부하므로, 러너 안에서만 임시 버전으로 바꿔 포장 경로를 점검한다.
+            npm version "0.0.0-dryrun.${GITHUB_RUN_ID}" --no-git-tag-version
+            npm stage publish --provenance --tag dry-run --dry-run
             exit 0
           fi
 
