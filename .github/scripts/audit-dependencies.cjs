@@ -5,7 +5,8 @@ const { spawnSync } = require('node:child_process');
 // the exact severity; unrelated packages, future advisories, and severity
 // changes must fail. Remove an entry once npm bundles a patched version.
 // Review history: docs/security/dependency-review-3.4-2026-11-17.md,
-// docs/security/audit-bundled-npm-3.4-2026-12-03.md
+// docs/security/audit-bundled-npm-3.4-2026-12-03.md,
+// docs/security/audit-bundled-npm-3.4-2026-12-08.md
 const bundled = (name, severity, ids) =>
   ids.map((id) => [
     `https://github.com/advisories/${id}`,
@@ -13,17 +14,24 @@ const bundled = (name, severity, ids) =>
   ]);
 
 const knownBundledAdvisories = new Map([
-  ...bundled('glob', 'moderate', ['GHSA-3g3m-2fjr-6pw4', 'GHSA-qxr8-q827-836c']),
+  ...bundled('glob', 'moderate', [
+    'GHSA-3g3m-2fjr-6pw4',
+    'GHSA-qxr8-q827-836c',
+    'GHSA-c6wh-w8c3-cv3g',
+  ]),
   ...bundled('minimatch', 'moderate', ['GHSA-g3hv-75wg-m249', 'GHSA-c859-jr93-m5j4']),
   // npm <=12.2.3 bundles tar 7.5.22. Fixes land in tar >=8.0.2.
   ...bundled('tar', 'moderate', ['GHSA-p96f-8xj2-g85p']),
   ...bundled('tar', 'high', [
     'GHSA-25mm-r35j-6hgm',
+    'GHSA-343g-5v7x-x325',
     'GHSA-3wwj-8j6r-q339',
     'GHSA-4pf9-5fpx-xmr6',
+    'GHSA-5qxq-cgm8-6j7r',
     'GHSA-6wwr-g865-f46r',
     'GHSA-72fp-85cc-g945',
     'GHSA-7c32-79xj-j3jp',
+    'GHSA-9239-v992-p74f',
     'GHSA-98v3-7xjr-fg83',
     'GHSA-9hmx-4f52-v64x',
     'GHSA-ffhw-4r4q-5cwv',

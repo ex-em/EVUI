@@ -24,6 +24,13 @@ test('fails the same advisory outside the npm bundle', () => {
   const result = evaluateAudit(report(['node_modules/minimatch']));
   assert.equal(result.unexpected.length, 1);
 });
+test('fails a listed advisory when a non-bundled copy shares the package entry', () => {
+  // npm audit groups nodes per package, so one vulnerable regular copy taints the entry.
+  const result = evaluateAudit(
+    report(['node_modules/glob/node_modules/minimatch', 'node_modules/npm/node_modules/minimatch']),
+  );
+  assert.equal(result.unexpected.length, 1);
+});
 test('fails a new advisory on the same bundled package', () => {
   const result = evaluateAudit(
     report(['node_modules/npm/node_modules/minimatch'], {
