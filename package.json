@@ -108,7 +108,7 @@
   "packageManager": "npm@11.19.1",
   "overrides": {
     "glob@>=9 <14.0.2": "^14.0.6",
-    "minimatch@>=7 <11.0.1": "^11.0.9",
+    "minimatch@>=7 <11.0.10": "^11.0.10",
     "eslint-config-exem": {
       "eslint": "$eslint"
     }
