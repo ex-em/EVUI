@@ -180,7 +180,7 @@ class LinearScale extends Scale {
             // 축에 min/max 두 눈금만 남는다. 2칸 이상 후보가 있으면 그쪽을 우선한다.
             const isSingleStep = steps < 2;
             const isBestSingleStep = bestSteps < 2;
-            const isBetter = bestSteps > 0 && isSingleStep !== isBestSingleStep
+            const isBetter = (bestSteps > 0 && isSingleStep !== isBestSingleStep)
               ? !isSingleStep
               : totalOvershoot < bestOvershootAmount;
 

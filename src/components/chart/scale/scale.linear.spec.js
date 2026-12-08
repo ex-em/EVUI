@@ -578,6 +578,12 @@ describe('LinearScale', () => {
       expect(result.max).toBeCloseTo(0.006, 10);
     });
 
+    it('min 이 0 이 아니어도 1칸 대신 2칸 이상인 간격을 고른다', () => {
+      const scale = createScale();
+      const result = scale.getStepsWithNiceScale({ min: 10, max: 49, maxSteps: 3 });
+      expect(result).toEqual({ min: 0, max: 60, interval: 20, steps: 3 });
+    });
+
     it('2칸 이상인 후보가 없으면 1칸을 허용한다', () => {
       const scale = createScale();
       const result = scale.getStepsWithNiceScale({ min: 0, max: 49, maxSteps: 2 });
