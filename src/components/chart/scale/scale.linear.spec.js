@@ -563,6 +563,40 @@ describe('LinearScale', () => {
     });
   });
 
+  describe('1칸 눈금 회피', () => {
+    it('더 촘촘한 간격이 maxSteps 를 넘으면 1칸 대신 2칸 이상인 간격을 고른다', () => {
+      const scale = createScale();
+      const result = scale.getStepsWithNiceScale({ min: 0, max: 49, maxSteps: 4 });
+      expect(result).toEqual({ min: 0, max: 60, interval: 20, steps: 3 });
+    });
+
+    it('소수 범위에서도 1칸 대신 2칸 이상인 간격을 고른다', () => {
+      const scale = createScale();
+      const result = scale.getStepsWithNiceScale({ min: 0, max: 0.0044, maxSteps: 3 });
+      expect(result.steps).toBeGreaterThanOrEqual(2);
+      expect(result.interval).toBeCloseTo(0.002, 10);
+      expect(result.max).toBeCloseTo(0.006, 10);
+    });
+
+    it('2칸 이상인 후보가 없으면 1칸을 허용한다', () => {
+      const scale = createScale();
+      const result = scale.getStepsWithNiceScale({ min: 0, max: 49, maxSteps: 2 });
+      expect(result).toEqual({ min: 0, max: 50, interval: 50, steps: 1 });
+    });
+
+    it('maxSteps 가 1이면 1칸을 그대로 쓴다', () => {
+      const scale = createScale();
+      const result = scale.getStepsWithNiceScale({ min: 0, max: 49, maxSteps: 1 });
+      expect(result).toEqual({ min: 0, max: 50, interval: 50, steps: 1 });
+    });
+
+    it('2칸 이상 후보끼리는 overshoot 가 작은 쪽을 고른다', () => {
+      const scale = createScale();
+      const result = scale.getStepsWithNiceScale({ min: 0, max: 49, maxSteps: 5 });
+      expect(result).toEqual({ min: 0, max: 50, interval: 10, steps: 5 });
+    });
+  });
+
   describe('interval < range 조건 엣지 케이스', () => {
     it('모든 값이 동일할 때(range=0) fallback으로 유효한 결과를 반환한다', () => {
       const scale = createScale();

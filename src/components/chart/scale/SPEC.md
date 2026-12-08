@@ -65,7 +65,9 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
      특례(`getLegacyOneMaxScale`: decimalPoint falsy → interval 1/steps 1, maxSteps>2 →
      0.2/5, 그 외 → 0.5/2). 아니면 `getStepsWithNiceScale` — `NICE_FRACTIONS` [1, 2, 5] ×
      10^exp 후보 중 `interval ≥ range/maxSteps` 이고 steps ≤ maxSteps 인 것에서
-     총 overshoot(`(min−niceMin)+(candidateMax−max)`)가 최소인 조합 선택.
+     총 overshoot(`(min−niceMin)+(candidateMax−max)`)가 최소인 조합 선택. 단 steps ≥ 2 인
+     후보가 하나라도 있으면 1칸(steps 1) 후보는 고르지 않는다 — overshoot 만 비교하면 간격
+     하나로 max 를 덮는 1칸 후보가 이겨 축에 min/max 두 눈금만 남기 때문이다.
      niceMin 은 `floor(min/interval)*interval`(EPS 보정).
 - **decimalPoint 'auto'** (AXIS_OPTION 기본값): 각 분기에서 결정된 interval 로
   `getDecimalPointFromInterval` 을 호출해 interval 을 왜곡 없이 표현하는 최소 소수 자릿수
