@@ -176,8 +176,15 @@ class LinearScale extends Scale {
 
           if (steps <= maxSteps && candidateMax >= max - EPS) {
             const totalOvershoot = (min - niceMin) + (candidateMax - max);
+            // overshoot 만 비교하면 간격 하나로 max 를 덮는 1칸 후보가 이겨
+            // 축에 min/max 두 눈금만 남는다. 2칸 이상 후보가 있으면 그쪽을 우선한다.
+            const isSingleStep = steps < 2;
+            const isBestSingleStep = bestSteps < 2;
+            const isBetter = bestSteps > 0 && isSingleStep !== isBestSingleStep
+              ? !isSingleStep
+              : totalOvershoot < bestOvershootAmount;
 
-            if (totalOvershoot < bestOvershootAmount) {
+            if (isBetter) {
               bestMaxValue = candidateMax;
               bestMinValue = niceMin;
               bestInterval = interval;
