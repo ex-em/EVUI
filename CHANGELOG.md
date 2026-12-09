@@ -1,3 +1,10 @@
+## [3.26.3](https://github.com/ex-em/EVUI/compare/3.26.2...3.26.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **chart:** nice scale 이 1칸 눈금을 고르지 않게 한다 ([a11eb0f](https://github.com/ex-em/EVUI/commit/a11eb0ff664270c4d320e06d519816a8d038dad8))
+
 ## [3.26.2](https://github.com/ex-em/EVUI/compare/3.26.1...3.26.2) (2026-12-03)
 
 
