@@ -29,7 +29,7 @@ export function drawAnnotations(ctx, annotations, viewportCtx, measureFn = Util.
       }
       const evalCtx = buildContentContext(ann, viewportCtx);
       const contentStr = ann.type === 'circle' ? '' : resolveContent(ann.content, evalCtx);
-      const layout = computeLayout(ann, anchor, contentStr, measureFn);
+      const layout = computeLayout(ann, anchor, contentStr, measureFn, viewportCtx?.chartRect?.width);
       renderAnnotation(ctx, ann, layout, anchor);
     } catch (e) {
       Console.warn(`[EvChart] annotation render failed (id: ${ann && ann.id}):`, e);

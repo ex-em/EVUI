@@ -4,6 +4,7 @@ import {
   POSITION_TYPES,
   CONNECTOR_TYPES,
   CALLOUT_ANCHORS,
+  TEXT_OVERFLOWS,
   SERIES_LOCATIONS,
   ANNOTATION_DEFAULT,
   POSITION_DEFAULT,
@@ -110,6 +111,10 @@ function normalizeOne(raw, index, warnings) {
   if (type === 'callout' && !CALLOUT_ANCHORS.includes(style.anchor)) {
     warnings.push(`[annotation:${id}] invalid style.anchor "${style.anchor}" — fallback to "auto".`);
     style.anchor = 'auto';
+  }
+  if (type !== 'circle' && !TEXT_OVERFLOWS.includes(style.textOverflow)) {
+    warnings.push(`[annotation:${id}] invalid style.textOverflow "${style.textOverflow}" — fallback to "none".`);
+    style.textOverflow = 'none';
   }
 
   // 2) position: 기본값 병합 + 검증

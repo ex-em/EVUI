@@ -150,5 +150,15 @@ describe('annotation.normalize', () => {
       expect(annotations[0].position.offsetX).toBe(0);
       expect(annotations[0].position.offsetY).toBe(0);
     });
+
+    it('textOverflow 기본값은 none 이고, 잘못된 값은 경고 후 none 으로 되돌린다', () => {
+      const textOverflowOf = style => normalizeAnnotations([{ type: 'text', content: 'a', style }]);
+      expect(textOverflowOf(undefined).annotations[0].style.textOverflow).toBe('none');
+      expect(textOverflowOf({ textOverflow: 'ellipsis' }).annotations[0].style.textOverflow).toBe('ellipsis');
+
+      const invalid = textOverflowOf({ textOverflow: 'clip' });
+      expect(invalid.annotations[0].style.textOverflow).toBe('none');
+      expect(invalid.warnings.some(w => w.includes('textOverflow'))).toBe(true);
+    });
   });
 });

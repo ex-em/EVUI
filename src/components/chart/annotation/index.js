@@ -6,7 +6,7 @@
  *   2) 매 렌더 프레임: drawAnnotations(ctx, annotations, viewportCtx)
  *
  * viewportCtx 계약:
- *   { chartRect: {x1,x2,y1,y2,chartWidth,chartHeight},
+ *   { chartRect: {x1,x2,y1,y2,chartWidth,chartHeight,width},
  *     labelOffset: {left,right,top,bottom},
  *     axes|axesSteps: { x:[AxisDescriptor], y:[AxisDescriptor] },
  *     seriesList: { [seriesId]: { name, data:[{x,y,xp,yp}] } } }
