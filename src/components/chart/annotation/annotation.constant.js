@@ -12,6 +12,7 @@ export const ANNOTATION_TYPES = ['text', 'badge', 'callout', 'circle'];
 export const POSITION_TYPES = ['axis', 'pixel', 'series'];
 export const CONNECTOR_TYPES = ['straight', 'elbow'];
 export const CALLOUT_ANCHORS = ['top', 'bottom', 'left', 'right', 'auto'];
+export const TEXT_OVERFLOWS = ['none', 'ellipsis'];
 
 /** position.type === 'series' 일 때 location 의 허용 키워드(number 는 별도 허용). */
 export const SERIES_LOCATIONS = ['start', 'end'];
@@ -59,6 +60,7 @@ export const ANNOTATION_DEFAULT = {
       fontSize: '11px',
       fontWeight: 'normal',
       textAlign: 'center',
+      textOverflow: 'none',
     },
   },
   badge: {
@@ -72,6 +74,7 @@ export const ANNOTATION_DEFAULT = {
       fontSize: '11px',
       fontWeight: 'normal',
       textAlign: 'center',
+      textOverflow: 'none',
     },
   },
   callout: {
@@ -88,6 +91,7 @@ export const ANNOTATION_DEFAULT = {
       fontSize: '11px',
       fontWeight: 'normal',
       textAlign: 'center',
+      textOverflow: 'none',
     },
   },
   circle: {

@@ -132,6 +132,47 @@ export function computeTail(box, tip, side, arrowSize) {
 }
 
 /**
+ * 캔버스 좌우 끝을 넘는 박스를 보이는 폭으로 줄이고, 넘치는 줄을 말줄임한다(style.textOverflow 'ellipsis').
+ * 넘치지 않은 쪽 변은 제자리에 둔다. 가운데 정렬을 다시 하면 막대 끝에 붙인 라벨이 막대 위로 밀린다.
+ * @param {object} annotation 정규화된 어노테이션
+ * @param {object} box { x, y, w, h } 말줄임 전 박스
+ * @param {object} content measureContent 결과
+ * @param {number} canvasWidth 캔버스의 CSS 폭
+ * @param {Function} measureFn 측정 함수
+ * @returns {{ box:object, content:object }} 넘치지 않거나 보이는 폭이 없으면 입력 그대로
+ */
+export function fitBoxToCanvas(annotation, box, content, canvasWidth, measureFn) {
+  // 캔버스 비트맵 폭은 정수로 잘리므로 소수 폭의 끝자리는 보이지 않는다.
+  const limit = Math.floor(canvasWidth);
+  const right = box.x + box.w;
+  if (box.x >= 0 && right <= limit) {
+    return { box, content };
+  }
+  const [, pr, , pl] = annotation.style.padding || [0, 0, 0, 0];
+  const maxWidth = Math.min(right, limit) - Math.max(box.x, 0) - pl - pr;
+  if (!(maxWidth > 0)) {
+    return { box, content };
+  }
+
+  const fontStyle = buildFontStyle(annotation.style);
+  const text = content.lines.map(line => line.text).join('\n');
+  const cacheKey = `${fontStyle}|${maxWidth}|${text}`;
+  if (annotation._ellipsis?.key !== cacheKey) {
+    const measureCtx = { measureText: t => measureFn(t, fontStyle) };
+    const fitted = content.lines
+      .map(line => Util.truncateLabelWithEllipsis(line.text, maxWidth, measureCtx))
+      .join('\n');
+    annotation._ellipsis = { key: cacheKey, value: measureContent(fitted, fontStyle, measureFn) };
+  }
+  const fittedContent = annotation._ellipsis.value;
+  const w = fittedContent.width + pl + pr;
+  return {
+    box: { ...box, x: right > limit ? Math.max(box.x, 0) : right - w, w },
+    content: fittedContent,
+  };
+}
+
+/**
  * 해석된 anchor + 박스 크기로 최종 렌더 레이아웃을 만든다. 순수 함수.
  * 박스는 anchor(offset 적용 좌표)에 중심 정렬한다.
  *  - text/badge : box 만
@@ -142,9 +183,16 @@ export function computeTail(box, tip, side, arrowSize) {
  * @param {object} anchor resolveAnchor 결과 { x, y, anchorX, anchorY, isVisible }
  * @param {string} contentStr 해석된 content
  * @param {Function} [measureFn]
+ * @param {number} [canvasWidth] 캔버스의 CSS 폭. 없으면 말줄임하지 않는다
  * @returns {object} 레이아웃 { type, box, content, shape, tail }
  */
-export function computeLayout(annotation, anchor, contentStr, measureFn = Util.calcTextSizeCanvas) {
+export function computeLayout(
+  annotation,
+  anchor,
+  contentStr,
+  measureFn = Util.calcTextSizeCanvas,
+  canvasWidth = undefined,
+) {
   const { type, style } = annotation;
   const size = computeBoxSize(annotation, contentStr, measureFn);
 
@@ -155,12 +203,16 @@ export function computeLayout(annotation, anchor, contentStr, measureFn = Util.c
     return { type, box, shape, content: null, tail: null };
   }
 
-  const box = {
+  let box = {
     x: Math.round(anchor.x - size.w / 2),
     y: Math.round(anchor.y - size.h / 2),
     w: size.w,
     h: size.h,
   };
+  let { content } = size;
+  if (style.textOverflow === 'ellipsis' && canvasWidth > 0) {
+    ({ box, content } = fitBoxToCanvas(annotation, box, content, canvasWidth, measureFn));
+  }
 
   let tail = null;
   if (type === 'callout') {
@@ -170,5 +222,5 @@ export function computeLayout(annotation, anchor, contentStr, measureFn = Util.c
     tail = computeTail(box, tip, side, style.arrowSize || 8);
   }
 
-  return { type, box, content: size.content, shape: null, tail };
+  return { type, box, content, shape: null, tail };
 }

@@ -131,4 +131,76 @@ describe('annotation.layout', () => {
       expect(l.box).toMatchObject({ x: 40, y: 40, w: 20, h: 20 });
     });
   });
+
+  describe("computeLayout - style.textOverflow 'ellipsis'", () => {
+    const create = (style = {}, type = 'text') => ({
+      type,
+      style: { padding: [0, 0, 0, 0], textOverflow: 'ellipsis', ...style },
+    });
+    const at = x => ({ x, y: 50, anchorX: x, anchorY: 50 });
+    const textOf = layout => layout.content.lines.map(line => line.text).join('\n');
+    const layoutOf = (ann, x, text, canvasWidth) =>
+      computeLayout(ann, at(x), text, fakeMeasure, canvasWidth);
+
+    it('오른쪽 끝을 넘으면 시작 위치는 그대로 두고 글자만 줄인다', () => {
+      const l = layoutOf(create(), 80, 'abcdefgh', 100); // 원래 박스 40~120
+      expect(textOf(l)).toBe('abcd…');
+      expect(l.box).toMatchObject({ x: 40, w: 50 });
+    });
+
+    it('왼쪽 끝을 넘으면 오른쪽 변을 그대로 둔다', () => {
+      const l = layoutOf(create(), 20, 'abcdefgh', 200); // 원래 박스 -20~60
+      expect(textOf(l)).toBe('abcd…');
+      expect(l.box.x + l.box.w).toBe(60);
+    });
+
+    it('양쪽을 모두 넘으면 캔버스 왼쪽 끝에서 시작한다', () => {
+      const l = layoutOf(create(), 30, 'abcdefgh', 60); // 원래 박스 -10~70
+      expect(textOf(l)).toBe('abcd…');
+      expect(l.box).toMatchObject({ x: 0, w: 50 });
+    });
+
+    it('캔버스 끝에 정확히 맞으면 줄이지 않는다', () => {
+      const l = layoutOf(create(), 60, 'abcdefgh', 100); // 박스 20~100
+      expect(textOf(l)).toBe('abcdefgh');
+    });
+
+    it('캔버스 폭의 소수 부분은 보이지 않는 폭으로 본다', () => {
+      const l = layoutOf(create(), 61, 'abcdefgh', 100.9); // 박스 21~101
+      expect(textOf(l)).toMatch(/…$/);
+    });
+
+    it('padding 을 뺀 폭에 맞추고 박스도 함께 줄인다', () => {
+      const l = layoutOf(create({ padding: [0, 10, 0, 10] }, 'badge'), 80, 'abcdefgh', 100);
+      expect(textOf(l)).toBe('abc…'); // 원래 박스 30~130, 글자 폭 50
+      expect(l.box).toMatchObject({ x: 30, w: 60 });
+    });
+
+    it('여러 줄이면 넘치는 줄만 줄인다', () => {
+      const l = layoutOf(create(), 80, 'abcdefgh\nab', 100);
+      expect(textOf(l)).toBe('abcd…\nab');
+    });
+
+    it('보이는 폭이 없으면 원래 배치를 유지한다', () => {
+      const l = layoutOf(create(), 200, 'abcdefgh', 100); // 박스 160~240
+      expect(textOf(l)).toBe('abcdefgh');
+      expect(l.box).toMatchObject({ x: 160, w: 80 });
+    });
+
+    it("'none' 이거나 캔버스 폭을 모르면 줄이지 않는다", () => {
+      expect(textOf(layoutOf(create({ textOverflow: 'none' }), 80, 'abcdefgh', 100))).toBe('abcdefgh');
+      expect(textOf(layoutOf(create(), 80, 'abcdefgh', undefined))).toBe('abcdefgh');
+    });
+
+    it('같은 폭이면 다시 측정하지 않고, 폭이 넓어지면 원문으로 돌아온다', () => {
+      let calls = 0;
+      const counting = (t) => { calls += 1; return fakeMeasure(t); };
+      const ann = create();
+      computeLayout(ann, at(80), 'abcdefgh', counting, 100);
+      const first = calls;
+      computeLayout(ann, at(80), 'abcdefgh', counting, 100);
+      expect(calls).toBe(first);
+      expect(textOf(computeLayout(ann, at(80), 'abcdefgh', counting, 200))).toBe('abcdefgh');
+    });
+  });
 });

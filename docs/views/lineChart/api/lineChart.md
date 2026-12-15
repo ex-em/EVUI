@@ -810,6 +810,7 @@ text/badge/callout 공통 텍스트 속성과 type별 전용 속성을 `style` �
 | fontWeight | String | 글자 굵기 | text, badge, callout |
 | fontFamily | String | 글꼴 | text, badge, callout |
 | textAlign | String | 정렬 | text, badge, callout |
+| textOverflow | String | 캔버스 좌우 끝을 넘는 글자 처리. 'none'은 그대로 잘리고 'ellipsis'는 보이는 폭에 맞춰 `…`로 줄임 | text, badge, callout |
 | anchor | String | 꼬리 방향('auto'는 offset 방향으로 결정) | callout |
 | arrowSize | Number | 꼬리 크기 | callout |
 | radius | Number | 원 반지름 | circle |
@@ -827,6 +828,7 @@ text/badge/callout 공통 텍스트 속성과 type별 전용 속성을 `style` �
 | fontSize | 11px | 11px | 11px | - |
 | fontWeight | normal | normal | normal | - |
 | textAlign | center | center | center | - |
+| textOverflow | none | none | none | - |
 | anchor | - | - | auto | - |
 | arrowSize | - | - | 4 | - |
 | radius | - | - | - | 10 |
