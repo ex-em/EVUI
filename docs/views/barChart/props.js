@@ -178,7 +178,8 @@ export default {
     Annotations: {
       description:
         'annotations 옵션으로 막대 위에 어노테이션/뱃지를 표시합니다. series 위치 어노테이션은 막대의 '
-        + '시각적 중심에 정렬되며, Horizontal 토글로 가로/세로 모두 중심 정렬이 유지되는지 확인할 수 있습니다.',
+        + '시각적 중심에 정렬되며, Horizontal 토글로 가로/세로 모두 중심 정렬이 유지되는지 확인할 수 있습니다. '
+        + 'textOverflow 토글로 캔버스 끝을 넘는 글자를 자를지 말줄임할지 비교할 수 있습니다.',
       component: Annotations,
       parsedData: parse(AnnotationsRaw).descriptor,
     },
