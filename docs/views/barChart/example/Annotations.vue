@@ -5,8 +5,14 @@
     </resizable-wrapper>
   </div>
   <div class="description">
-    <span class="toggle-label">Horizontal</span>
-    <ev-toggle v-model="isHorizontal" />
+    <div>
+      <span class="toggle-label">Horizontal</span>
+      <ev-toggle v-model="isHorizontal" />
+    </div>
+    <div>
+      <span class="toggle-label">textOverflow: 'ellipsis'</span>
+      <ev-toggle v-model="useEllipsis" />
+    </div>
   </div>
 </template>
 
@@ -16,6 +22,7 @@ import { computed, ref } from 'vue';
 export default {
   setup() {
     const isHorizontal = ref(false);
+    const useEllipsis = ref(true);
 
     const chartData = {
       series: {
@@ -29,6 +36,7 @@ export default {
 
     const peakIdx = 3; // 'Thu' = 80 (최댓값)
     const lowIdx = 2; // 'Wed' = 30 (최솟값)
+    const lastIdx = 4; // 'Fri' = 55 (오른쪽 끝 막대)
 
     const chartOptions = computed(() => ({
       type: 'bar',
@@ -36,7 +44,7 @@ export default {
       height: '100%',
       thickness: 0.6,
       horizontal: isHorizontal.value,
-      padding: { top: 80, right: 40, left: 10, bottom: 10 },
+      padding: { top: 80, right: isHorizontal.value ? 100 : 40, left: 10, bottom: 10 },
       title: { text: 'Bar Annotations (center-anchored)', show: true },
       legend: { show: false },
       axesX: [
@@ -94,10 +102,25 @@ export default {
           position: { type: 'pixel', x: 120, y: 60 },
           style: { color: '#9CA3AF', fontSize: '12px' },
         },
+        // 5) text: 캔버스 오른쪽 끝을 넘는 긴 글자. textOverflow 로 잘림과 말줄임을 비교
+        {
+          id: 'long-text',
+          type: 'text',
+          content:
+            '55 (target 60, last week 48, last month 51, average 54, max 80, min 30, updated 5 min ago)',
+          position: {
+            type: 'series',
+            seriesId: 'sales',
+            location: lastIdx,
+            offsetX: isHorizontal.value ? 250 : 220,
+            offsetY: isHorizontal.value ? 0 : -12,
+          },
+          style: { fontSize: '12px', textOverflow: useEllipsis.value ? 'ellipsis' : 'none' },
+        },
       ],
     }));
 
-    return { chartData, chartOptions, isHorizontal };
+    return { chartData, chartOptions, isHorizontal, useEllipsis };
   },
 };
 </script>
