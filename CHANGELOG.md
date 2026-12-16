@@ -1,3 +1,10 @@
+# [3.27.0](https://github.com/ex-em/EVUI/compare/3.26.3...3.27.0) (2026-12-16)
+
+
+### Features
+
+* **chart:** 어노테이션 글자가 캔버스를 넘으면 말줄임하는 textOverflow 옵션을 추가한다 ([0db0051](https://github.com/ex-em/EVUI/commit/0db0051f74109ac60430d0bb9089f6a3be92549a)), closes [#2374](https://github.com/ex-em/EVUI/issues/2374)
+
 ## [3.26.3](https://github.com/ex-em/EVUI/compare/3.26.2...3.26.3) (2026-12-09)
 
 
