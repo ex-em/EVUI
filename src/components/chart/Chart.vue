@@ -465,6 +465,7 @@ export default {
       pendingTimer = null;
       pendingRealTimeScatterData = null;
 
+      evChart?.onMouseMove?.cancel?.();
       if (evChart && 'destroy' in evChart) {
         evChart.destroy();
       }
@@ -477,6 +478,7 @@ export default {
     });
 
     onDeactivated(() => {
+      evChart?.onMouseMove?.cancel?.();
       if (evChart && 'hideTooltip' in evChart) {
         evChart.hideTooltip();
       }
