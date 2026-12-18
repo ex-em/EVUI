@@ -1,3 +1,10 @@
+## [3.27.1](https://github.com/ex-em/EVUI/compare/3.27.0...3.27.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **chart:** 화면 전환 후 툴팁이 다시 표시되지 않도록 예약된 마우스 이동 처리를 취소한다 ([2a82c3c](https://github.com/ex-em/EVUI/commit/2a82c3c3e47779ff5e9a009628c85785586b49e9))
+
 # [3.27.0](https://github.com/ex-em/EVUI/compare/3.26.3...3.27.0) (2026-12-16)
 
 
