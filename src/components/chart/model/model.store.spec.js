@@ -1566,3 +1566,119 @@ describe('getVisibleWindowMaxSeries', () => {
     });
   });
 });
+
+describe('model.store calculateAngle (sunburst dummy-only depth 제거)', () => {
+  it('depth 2 이상 sunburst 에서 말단 dummy-only depth 만 제거하고 실제 depth 를 유지한다', () => {
+    const store = createStore({
+      rootA: { show: true },
+      rootB: { show: true },
+      childA1: { show: true },
+      childA2: { show: true },
+    });
+
+    store.createSunburstDataSet([
+      {
+        id: 'rootA',
+        value: 60,
+        children: [
+          { id: 'childA1', value: 40 },
+          { id: 'childA2', value: 20 },
+        ],
+      },
+      { id: 'rootB', value: 40 },
+    ]);
+
+    expect(store.pieDataSet).toHaveLength(3);
+    expect(store.pieDataSet[2].data.every((s) => s.id === 'dummy')).toBe(true);
+
+    store.calculateAngle();
+
+    expect(store.pieDataSet).toHaveLength(2);
+    expect(store.pieDataSet[0].data.map((s) => s.id)).toEqual(['rootA', 'rootB']);
+    expect(store.pieDataSet[1].data.map((s) => s.id)).toEqual([
+      'childA1',
+      'dummy',
+      'dummy',
+      'childA2',
+    ]);
+  });
+
+  it('복수 dummy-only depth(연속·비연속)가 있어도 첫 depth 를 지우지 않고 해당 depth 만 제거한다', () => {
+    const store = createStore({});
+    store.pieDataSet = [
+      {
+        ir: 0,
+        or: 0,
+        total: 100,
+        data: [
+          { parent: '$ev-root', id: 'rootA', value: 50, sa: 0, ea: 0 },
+          { parent: '$ev-root', id: 'rootB', value: 50, sa: 0, ea: 0 },
+        ],
+      },
+      {
+        ir: 0,
+        or: 0,
+        total: { rootA: 50 },
+        data: [{ parent: 'rootA', id: 'dummy', value: 50, sa: 0, ea: 0 }],
+      },
+      {
+        ir: 0,
+        or: 0,
+        total: { rootB: 50 },
+        data: [{ parent: 'rootB', id: 'childB', value: 50, sa: 0, ea: 0 }],
+      },
+      {
+        ir: 0,
+        or: 0,
+        total: { childB: 50 },
+        data: [{ parent: 'childB', id: 'dummy', value: 50, sa: 0, ea: 0 }],
+      },
+    ];
+
+    store.calculateAngle();
+
+    expect(store.pieDataSet).toHaveLength(2);
+    expect(store.pieDataSet[0].data.map((s) => s.id)).toEqual(['rootA', 'rootB']);
+    expect(store.pieDataSet[1].data.map((s) => s.id)).toEqual(['childB']);
+    expect(store.pieDataSet[0].data[1].sa).toBeCloseTo(2.5 * Math.PI);
+    expect(store.pieDataSet[0].data[1].ea).toBeCloseTo(3.5 * Math.PI);
+    expect(store.pieDataSet[1].data[0].sa).toBeCloseTo(2.5 * Math.PI);
+    expect(store.pieDataSet[1].data[0].ea).toBeCloseTo(3.5 * Math.PI);
+  });
+
+  it('연속된 복수 말단 dummy-only depth 를 모두 제거하고 options.reverse 를 정상 적용한다', () => {
+    const store = createStore({}, { reverse: true });
+    store.pieDataSet = [
+      {
+        ir: 0,
+        or: 0,
+        total: 100,
+        data: [{ parent: '$ev-root', id: 'root', value: 100, sa: 0, ea: 0 }],
+      },
+      {
+        ir: 0,
+        or: 0,
+        total: { root: 100 },
+        data: [{ parent: 'root', id: 'child', value: 100, sa: 0, ea: 0 }],
+      },
+      {
+        ir: 0,
+        or: 0,
+        total: { child: 100 },
+        data: [{ parent: 'child', id: 'dummy', value: 100, sa: 0, ea: 0 }],
+      },
+      {
+        ir: 0,
+        or: 0,
+        total: { dummy: 100 },
+        data: [{ parent: 'dummy', id: 'dummy', value: 100, sa: 0, ea: 0 }],
+      },
+    ];
+
+    store.calculateAngle();
+
+    expect(store.pieDataSet).toHaveLength(2);
+    expect(store.pieDataSet[0].data.map((s) => s.id)).toEqual(['child']);
+    expect(store.pieDataSet[1].data.map((s) => s.id)).toEqual(['root']);
+  });
+});
