@@ -6,6 +6,26 @@
   </div>
 
   <div class="plot-controls">
+    <div class="group-title">z-order (plot.aboveSeries / plot.layer)</div>
+    <div class="grid">
+      <div class="field">
+        <span class="label">aboveSeries</span>
+        <ev-toggle v-model="zOrder.aboveSeries" />
+      </div>
+      <div class="field">
+        <span class="label">layer.bandFill</span>
+        <ev-select v-model="zOrder.bandFill" :items="layerList" />
+      </div>
+      <div class="field">
+        <span class="label">layer.bandBorder</span>
+        <ev-select v-model="zOrder.bandBorder" :items="layerList" />
+      </div>
+      <div class="field">
+        <span class="label">layer.line</span>
+        <ev-select v-model="zOrder.line" :items="layerList" />
+      </div>
+    </div>
+
     <div class="group-title">추가된 Plot 목록 ({{ plots.length }})</div>
     <ul class="plot-list">
       <li v-for="p in plots" :key="p.id" class="plot-item">
@@ -128,6 +148,26 @@ export default {
       { name: 'dashed', value: 'dashed' },
       { name: 'dotted', value: 'dotted' },
     ];
+    // z-order: layer 키를 비우면(inherit) aboveSeries 를 따른다. 라벨은 항상 맨 위.
+    const layerList = [
+      { name: 'aboveSeries 따름', value: 'inherit' },
+      { name: "'below'", value: 'below' },
+      { name: "'above'", value: 'above' },
+    ];
+    const zOrder = reactive({
+      aboveSeries: true,
+      bandFill: 'inherit',
+      bandBorder: 'inherit',
+      line: 'inherit',
+    });
+    const plotLayer = computed(() =>
+      Object.fromEntries(
+        ['bandFill', 'bandBorder', 'line']
+          .filter((key) => zOrder[key] !== 'inherit')
+          .map((key) => [key, zOrder[key]]),
+      ),
+    );
+
     const dashToSegments = (s) => {
       if (s === 'dashed') {
         return [4, 4];
@@ -368,6 +408,7 @@ export default {
       maxTip: {
         use: true,
       },
+      plot: computed(() => ({ aboveSeries: zOrder.aboveSeries, layer: plotLayer.value })),
     });
 
     // 초기 예시 plot 2개
@@ -389,6 +430,8 @@ export default {
       axisList,
       kindList,
       dashList,
+      layerList,
+      zOrder,
       addPlot,
       removePlot,
       swatchColor,
