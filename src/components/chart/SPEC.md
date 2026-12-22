@@ -11,14 +11,14 @@ EXEM EVUI의 Canvas 기반 차트 컴포넌트(`<ev-chart>`)를 제공한다. li
 ## Features
 
 - **차트 타입**: `options.type` 으로 line/bar/pie(doughnut·sunburst 포함)/scatter/heatMap 렌더. `seriesInfo.charts` 는 pie/bar/line/scatter/heatMap 5종 인덱스를 유지한다. combo 는 `options.type` 을 두지 않고 시리즈가 각자 `type` 을 선언해 표현한다(시리즈 `combo: true` 는 line 을 막대 슬롯 중앙으로 반 칸 밀어주는 별개 플래그다). `DEFAULT_OPTIONS.combo` 는 읽히지 않는다.
-- **렌더 파이프라인**: `drawChart` 가 initScale → prepareScale(축 range/labelOffset/steps 계산 + scale-change payload) → scrollbar 배치 → `axes-scale-change`/`emitDataMaxChange` → 경로 분기(blit/worker/main) → static layer(축·grid) → series layer → 선택 line 덧그리기 → overlay → foreground(plot/tip) → `commitToDisplay`(buffer→display blit) 순서로 오케스트레이션한다.
+- **렌더 파이프라인**: `drawChart` 가 initScale → prepareScale(축 range/labelOffset/steps 계산 + scale-change payload) → scrollbar 배치 → `axes-scale-change`/`emitDataMaxChange` → 경로 분기(blit/worker/main) → static layer(축·grid·plot 'below' 요소) → series layer → 선택 line 덧그리기 → overlay → foreground(plot 'above' 요소 → plot 라벨 → tip) → `commitToDisplay`(buffer→display blit) 순서로 오케스트레이션한다.
 - **업데이트 스케줄링**: Chart.vue 의 `scheduleUpdate` 가 data/options watcher 의 `evChart.update` 호출을 setTimeout 으로 coalesce 한다. 보류 중 도착한 갱신 플래그(updateSeries/updateData/updateLegend/updateTooltip/updateSelTip.update)는 OR-병합되고, 그룹 인터랙션의 `deferUntil`(inject `groupInteraction`)이 미래면 fire 시점에 재검사해 남은 시간만큼 재예약한다. realTimeScatter 는 보류 중 도착한 data 배치를 최신 것으로 덮지 않고 series 키별로 이어 붙여 flush 에서 한 번에 넘긴다(Business Rules 「realTimeScatter 데이터 경로」).
 - **realtime scatter blit fast-path**: `realTimeScatter.use` 차트에서 게이트(evaluateBlitGate) 통과 시 series별 ping-pong 오프스크린 레이어를 정수 CSS px(×q 양자화)만큼 왼쪽 시프트하고 신규 시간대(strip)만 재raster 한다. 게이트 미충족·`BLIT_REFRESH_INTERVAL`(300프레임) 도달 시 full redraw 폴백. 디버그 플래그: `window.__EVUI_BLIT_DEBUG__`(진단 집계 → `__EVUI_BLIT_DIAG__`), `__EVUI_BLIT_FORCE_OFF__`, `__EVUI_BLIT_REFRESH_INTERVAL__`.
 - **worker 렌더 오프로드**: `options.workerRender`(기본 false) opt-in 시 series 래스터만 worker 로 전송(`toRenderSnapshot`/`packSeries`), 도착한 ImageBitmap 을 `commitWorkerFrame` 이 epoch 비교 후 합성. 지원 조건: hitInfo 없음 + visible series 가 line/bar(timeMode 제외)/heatMap 뿐. static·overlay·tip·hit-test 기하는 main 이 담당.
 - **줌**: `zoom.toolbar.show` 시 EvChartZoom 이 previous/latest/reset/dragZoom 툴바, 드래그 줌(time축), 휠 이동(`useWheelMove`), 줌 애니메이션(`useAnimation`), 줌 이력(`zoomAreaMemory`, `bufferMemoryCnt` 기본 100)을 제공한다. `v-model:zoomStartIdx`/`v-model:zoomEndIdx` 로 외부 제어 가능.
 - **선택**: `v-model:selectedItem`/`v-model:selectedLabel`/`v-model:selectedSeries`. selectSeries 활성 시 full redraw 직후 선택 line 을 한 번 더 덧그려 dimmed 시리즈 위 최상위로 통일(chart.selection.js).
 - **범례**: 내부 legend(icon/table/gradient) 및 external legend(`legend.external`) — `update:legendData` emit 과 템플릿 ref 메서드 `toggleSeries`/`highlightSeries`/`unhighlightSeries`/`redraw` 로 외부 범례 UI를 구성할 수 있다.
-- **부가 표시**: tooltip(html formatter 가상 스크롤 포함), indicator, maxTip, plotLine/plotBand/plotLabel(`plot.aboveSeries` 로 series 위/아래 결정), provisionalBand(time X축 line/bar 의 잠정 구간 배경과 경계선 — [./plugins/SPEC.md](./plugins/SPEC.md)), dragSelection(`drag-select` 이벤트), displayOverflow.
+- **부가 표시**: tooltip(html formatter 가상 스크롤 포함), indicator, maxTip, plotLine/plotBand/plotLabel(`plot.aboveSeries` 로 series 위/아래 결정, `plot.layer` 로 bandFill/bandBorder/line 요소별 덮어쓰기, 라벨은 항상 series·plot 위), provisionalBand(time X축 line/bar 의 잠정 구간 배경과 경계선 — [./plugins/SPEC.md](./plugins/SPEC.md)), dragSelection(`drag-select` 이벤트), displayOverflow.
 - **어노테이션/뱃지**: `options.annotations` 선언으로 차트 위에 text/badge/callout/circle 을 pixel/axis/series 좌표로 표시. 전용 오버레이 캔버스(옵션 사용 시 지연 생성)에 순수 함수 파이프라인으로 렌더하며, series 추적 항목은 매 프레임 좌표를 재해석한다. 상세는 [./annotation/SPEC.md](./annotation/SPEC.md).
 - **축 스케일**: linear/time/time+categoryMode/log/step 5종 스케일 인스턴스를 `createAxes` 가 축 옵션 type 으로 생성. 상세는 [./scale/SPEC.md](./scale/SPEC.md).
 - **이벤트**: click(200ms 지연으로 dbl-click 과 구분), dbl-click, drag-select, mouse-move, click-legend, axes-scale-change(옵션 `scaleChange` 축만), axes-data-max-change(바인딩 시에만 집계·emit).
@@ -198,7 +198,7 @@ drawChart (renderEpoch++, initScale, prepareScale, scrollbar, axes-scale-change,
     │      → commitWorkerFrame: epoch 검사 → commitToDisplay + bitmap 합성 + foreground
     └─ 기본 → drawStaticLayer → drawSeriesLayer → (drawSelectedSeriesOnly) → drawSeriesOverlay
     ▼
-drawForeground(plot front + tip) → commitToDisplay(display clear + buffer blit) → _blitPrev 스냅샷
+drawForeground(plot 'above' 요소 + 라벨 + tip) → commitToDisplay(display clear + buffer blit) → _blitPrev 스냅샷
     │
 [상호작용] click/dbl-click/mouse-move/drag-select/legend → plugins.interaction/legend
     → listeners(uses.js eventListeners) → emit → v-model(selectedItem/Label/Series, legendData, zoomIdx) 갱신

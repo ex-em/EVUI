@@ -428,7 +428,7 @@ class StepScale extends Scale {
       ctx.closePath();
     }
 
-    // plot 은 front 패스(drawPlots)로 분리 — geometry 만 캐시 (z-order: series 위·maxTip 아래)
+    // plot 은 drawPlots 로 분리 — geometry 만 캐시 (chart.core.drawPlotPass 가 below/above 두 번 호출)
     if (this.plotBands?.length || this.plotLines?.length) {
       this._plotGeom = {
         aPos,
@@ -441,15 +441,20 @@ class StepScale extends Scale {
   }
 
   /**
-   * plotLine/plotBand/label 그리기 (front 패스). draw() 가 캐시한 _plotGeom 으로 그린다.
-   * ctx 는 호출부(chart.core.drawPlotsFront)가 axis.ctx 로 주입(main=buffer, worker=display).
+   * plotLine/plotBand/label 그리기. draw() 가 캐시한 _plotGeom 으로 그린다.
+   * ctx 는 호출부(chart.core.drawPlotPass)가 axis.ctx 로 주입(main=buffer, worker=display).
+   * pass 를 주면 layer 가 pass 와 같은 요소만 그리고, 라벨은 'above' pass 에서 job 으로 돌려준다.
+   * @param {{pass?: 'below'|'above', layer?: object}} [opt]  미지정이면 모든 요소·라벨을 즉시 그린다
    *
-   * @returns {undefined}
+   * @returns {Function[]} 호출부가 모든 축의 band/line 뒤에 실행할 라벨 그리기 job
    */
-  drawPlots() {
+  drawPlots(opt) {
+    const labelJobs = [];
     if (!(this.plotBands?.length || this.plotLines?.length) || !this._plotGeom) {
-      return;
+      return labelJobs;
     }
+
+    const plan = this.getPlotDrawPlan(opt);
 
     const labels = this.labels;
     const { aPos, startPoint, endPoint, chartRect, aliasPixel } = this._plotGeom;
@@ -460,7 +465,9 @@ class StepScale extends Scale {
     const maxY = aPos.y2;
     const labelGap = (endPoint - startPoint) / (this.labelStyle.show ? labels.length : 1);
     const bounds = { minX, maxX, minY, maxY };
-    this.plotLabelHitRegions = [];
+    if (plan.label !== 'skip') {
+      this.plotLabelHitRegions = [];
+    }
 
     this.plotBands?.forEach((plotBand) => {
       if (Util.isNullOrUndefined(plotBand.from) && Util.isNullOrUndefined(plotBand.to)) {
@@ -472,15 +479,17 @@ class StepScale extends Scale {
       const fromPos = Math.round(startPoint + labelGap * from);
       const toPos = Math.round(startPoint + labelGap * to);
 
-      this.setPlotBandStyle(mergedPlotBandOpt);
+      this.drawPlotBandParts(plan, mergedPlotBandOpt, () => {
+        if (this.type === 'x') {
+          this.drawXPlotBand(fromPos, toPos, minX, maxX, minY, maxY, border, plan);
+        } else {
+          this.drawYPlotBand(fromPos, toPos, minX, maxX, minY, maxY, border, plan);
+        }
+      });
 
-      if (this.type === 'x') {
-        this.drawXPlotBand(fromPos, toPos, minX, maxX, minY, maxY, border);
-      } else {
-        this.drawYPlotBand(fromPos, toPos, minX, maxX, minY, maxY, border);
-      }
-
-      this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, from, to);
+      this.runPlotLabel(plan, labelJobs, () => {
+        this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, from, to);
+      });
     });
 
     this.plotLines?.forEach((plotLine) => {
@@ -492,16 +501,22 @@ class StepScale extends Scale {
       const { value, label: labelOpt } = mergedPlotLineOpt;
       const dataPos = Math.round(startPoint + labelGap * value) + labelGap / 2;
 
-      this.setPlotLineStyle(mergedPlotLineOpt);
+      if (plan.line) {
+        this.setPlotLineStyle(mergedPlotLineOpt);
 
-      if (this.type === 'x') {
-        this.drawXPlotLine(dataPos, minX, maxX, minY, maxY);
-      } else {
-        this.drawYPlotLine(dataPos, minX, maxX, minY, maxY);
+        if (this.type === 'x') {
+          this.drawXPlotLine(dataPos, minX, maxX, minY, maxY);
+        } else {
+          this.drawYPlotLine(dataPos, minX, maxX, minY, maxY);
+        }
       }
 
-      this.drawPlotLineLabel(dataPos, labelOpt, bounds, chartRect, value);
+      this.runPlotLabel(plan, labelJobs, () => {
+        this.drawPlotLineLabel(dataPos, labelOpt, bounds, chartRect, value);
+      });
     });
+
+    return labelJobs;
   }
 
   /**

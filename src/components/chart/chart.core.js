@@ -649,10 +649,8 @@ class EvChart {
       return;
     }
     this.drawSeriesLayer(this.bufferCtx, undefined);
-    // aboveSeries:false 면 plot 은 이미 static(series 아래)에 그려졌으므로 위에 다시 그리지 않는다.
-    if (this.options.plot?.aboveSeries !== false) {
-      this.drawPlotsFront(this.bufferCtx);
-    }
+    // 'below' 요소는 이미 static(series 아래)에 그려졌으므로 'above' 요소·라벨만 series 위에 그린다.
+    this.drawPlotPass(this.bufferCtx, 'above');
     this.commitToDisplay(this.displayCtx, this.bufferCanvas);
   }
 
@@ -1342,7 +1340,7 @@ class EvChart {
    * @returns {undefined}
    */
   drawStaticLayer(bufferCtx, hitInfo) {
-    // provisionalBand 영역 → grid/axis 순으로 그린다. plot(line/band/label)은 drawPlotsFront(front 패스)에서 그린다.
+    // provisionalBand 영역 → grid/axis → plot 'below' 요소 순으로 그린다.
     // provisionalBand 를 축보다 먼저 깔아 그리드·축선이 영역 위에 그대로 보이게 한다.
     this.drawProvisionalBand?.(bufferCtx);
 
@@ -1369,26 +1367,61 @@ class EvChart {
       );
     });
 
-    // plot.aboveSeries:false → plot(임계선/밴드/라벨)을 series 아래에 두기 위해 static 단계(=series 직전)에
-    // 그린다. 기본(true)이면 여기서 그리지 않고 drawForeground 가 series 위에 그린다.
-    if (this.options.plot?.aboveSeries === false) {
-      this.drawPlotsFront(bufferCtx);
-    }
+    // plot 요소 중 layer 가 'below' 인 것(series 아래)을 static 단계(=series 직전)에 그린다.
+    this.drawPlotPass(bufferCtx, 'below');
   }
 
   /**
-   * plot(line/band/label) front 패스. series 위(maxTip 아래)에 그린다.
-   * draw()가 캐시한 _plotGeom 으로 각 axis.drawPlots()를 ctx 에 그리고 hover hit 영역을 취합한다.
-   * @param {CanvasRenderingContext2D} [ctx]  그릴 ctx (main=bufferCtx, worker=displayCtx). 미전달 시 bufferCtx
+   * plot 요소(bandFill/bandBorder/line)별 z-order 를 정한다.
+   * plot.layer 에 'below'|'above' 로 준 요소는 그 값을, 없거나 그 외 값이면 plot.aboveSeries 를 따른다
+   * (true/미지정 → 'above', false → 'below'). 라벨은 옵션 없이 항상 'above' pass 맨 마지막에 그린다.
+   *
+   * @returns {{bandFill: string, bandBorder: string, line: string}}
+   */
+  getPlotLayer() {
+    const plot = this.options.plot ?? {};
+    const base = plot.aboveSeries === false ? 'below' : 'above';
+    const pick = (value) => (value === 'below' || value === 'above' ? value : base);
+
+    return {
+      bandFill: pick(plot.layer?.bandFill),
+      bandBorder: pick(plot.layer?.bandBorder),
+      line: pick(plot.layer?.line),
+    };
+  }
+
+  /**
+   * plot(line/band/label) 한 pass 를 그린다. draw()가 캐시한 _plotGeom 으로 각 axis.drawPlots()를 호출한다.
+   * - 'below': series 직전(drawStaticLayer). layer 가 'below' 인 요소만.
+   * - 'above': series 위·maxTip 아래(drawForeground). layer 가 'above' 인 요소를 모든 축에서 그린 뒤
+   *   라벨을 모아 맨 마지막에 그리고(band/line 이 다른 라벨을 덮지 않게) hover hit 영역을 취합한다.
+   * @param {CanvasRenderingContext2D} ctx  그릴 ctx (main=bufferCtx, worker=displayCtx)
+   * @param {'below'|'above'} pass
    *
    * @returns {undefined}
    */
-  drawPlotsFront(ctx = this.bufferCtx) {
-    this.plotLabelHitRegions = [];
-    [...(this.axesX ?? []), ...(this.axesY ?? [])].forEach((axis) => {
+  drawPlotPass(ctx, pass) {
+    const axes = [...(this.axesX ?? []), ...(this.axesY ?? [])];
+    const layer = this.getPlotLayer();
+    const labelJobs = [];
+
+    axes.forEach((axis) => {
       axis.ctx = ctx;
-      axis.drawPlots?.();
-      // value-only plot 라벨의 hover hit 영역 취합 (#6 showTextOnHover)
+      const jobs = axis.drawPlots?.({ pass, layer });
+      if (jobs?.length) {
+        labelJobs.push(...jobs);
+      }
+    });
+
+    if (pass !== 'above') {
+      return;
+    }
+
+    labelJobs.forEach((drawLabel) => drawLabel());
+
+    // value-only plot 라벨의 hover hit 영역 취합 (#6 showTextOnHover)
+    this.plotLabelHitRegions = [];
+    axes.forEach((axis) => {
       if (axis.plotLabelHitRegions?.length) {
         this.plotLabelHitRegions.push(...axis.plotLabelHitRegions);
       }
@@ -1397,16 +1430,13 @@ class EvChart {
 
   /**
    * series 위에 그리는 전경(foreground) 레이어. z-order(뒤→앞) = 아래 호출 순서.
-   * 기본 노출 순서: maxTip > plot > series. plot.aboveSeries:false 면 plot 은 drawStaticLayer 에서
-   * series 아래로 그려지므로 여기서는 tip 만 그린다(maxTip > series > plot).
+   * 노출 순서: maxTip > plot 라벨 > plot 'above' 요소 > series (> plot 'below' 요소, drawStaticLayer).
    * @param {CanvasRenderingContext2D} [ctx]  그릴 ctx (main=bufferCtx, worker=displayCtx)
    *
    * @returns {undefined}
    */
   drawForeground(ctx = this.bufferCtx) {
-    if (this.options.plot?.aboveSeries !== false) {
-      this.drawPlotsFront(ctx);
-    }
+    this.drawPlotPass(ctx, 'above');
     this.drawTip(ctx);
   }
 

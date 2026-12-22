@@ -34,9 +34,12 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   `unSelectedOpacity` 로 블러), `selectItem.showLabelTip`(hit 라벨 툴팁),
   `brush.showLabel`(brush 차트의 라벨 표시 여부), `labelStyle.fixWidth`(초과 시 ellipsis) 를
   처리한다. x축 flow 시 axisMin 을 interval 배수로 보정한 위치부터 라벨을 시작한다.
-- **plotLine/plotBand 렌더** (`drawPlots`, front 패스): `draw()` 는 `_plotGeom`
-  (aPos/axisMin/axisMax 등)만 캐시하고, 실제 그리기는 `chart.core.drawPlotsFront` 가 호출하는
-  `drawPlots()` 가 수행한다(z-order: series 위·maxTip 아래). plotBand 의 from/to 는
+- **plotLine/plotBand 렌더** (`drawPlots({ pass, layer })`): `draw()` 는 `_plotGeom`
+  (aPos/axisMin/axisMax 등)만 캐시하고, 실제 그리기는 `chart.core.drawPlotPass` 가 pass 별로
+  호출하는 `drawPlots()` 가 수행한다. pass 는 `'below'`(series 직전)·`'above'`(series 위·maxTip
+  아래) 두 번이며, 각 요소(bandFill/bandBorder/line)는 자기 layer 가 pass 와 같을 때만 그린다.
+  라벨은 `'above'` pass 에서만 job 배열로 반환해 호출부가 모든 축의 band/line 뒤에 실행한다
+  (pass 미지정 호출은 모든 요소·라벨을 즉시 그리는 단일 패스). plotBand 의 from/to 는
   axisMin/axisMax 로 clamp 하고, plotLine 은 `Number.isFinite(+value)` 가 아니면 건너뛴다.
   위치 변환은 `Canvas.calculateX/Y`.
 - **plot 라벨 박스**: `PLOT_LINE_LABEL_OPTION` 병합 후 계산.
@@ -208,9 +211,10 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   null/undefined 일 때만 축 formatter 로 폴백하고, 그 외(number 등)는 `String()` 으로
   변환해 그대로 채택한다(계산 결과를 살리기 위함). 축 `formatter` 는 문자열이 아닌
   모든 반환값을 폴백 처리한다.
-- plot(line/band/label)은 back 패스(`draw`)가 아닌 front 패스(`drawPlots`)에서 그려진다.
+- plot(line/band/label)은 `draw` 가 아닌 `drawPlots` 에서 그려진다.
   `draw()` 는 geometry 캐시(`_plotGeom`)만 남기며, ctx 는 호출부가 주입한다
-  (main=buffer, worker=display).
+  (below pass=buffer, above pass=main buffer 또는 worker 경로 display).
+- plotLabelHitRegions 는 라벨을 그리는 pass(`'above'` 또는 pass 미지정)에서만 초기화·수집한다.
 - StepScale 은 scrollbar 사용 시 `Util.getStringMinMax(labels)` 결과를 WeakMap 에
   캐시해 스크롤마다 라벨 전체 순회(O(n))를 O(1) 로 줄인다.
 - TimeScale 은 tick 생성 상한 MAX_TICKS 10000, interval 확장 배수 탐색 상한
@@ -257,12 +261,12 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
 ## Architecture
 
 ```
-chart.core.js (createAxes / getAxesRange / calculateSteps / drawAxis / drawPlotsFront)
+chart.core.js (createAxes / getAxesRange / calculateSteps / drawAxis / drawPlotPass)
         │  axis.type 스위치로 인스턴스 생성
         ▼
 ┌──────────────────────────── Scale (scale.js) ────────────────────────────┐
 │ 옵션 병합(AXIS_OPTION) · calculateLabelRange · calculateScaleRange(기본) │
-│ draw(축/그리드/라벨) · drawPlots(plotLine/Band/라벨, front 패스)          │
+│ draw(축/그리드/라벨) · drawPlots(plotLine/Band/라벨, below/above pass)  │
 └──────┬──────────┬──────────────┬───────────────────┬─────────────────────┘
        │          │              │                   │
  LinearScale  Logarithmic     TimeScale         StepScale
@@ -288,7 +292,7 @@ chart.core.js (createAxes / getAxesRange / calculateSteps / drawAxis / drawPlots
 
 | 파일 | 역할 |
 |------|------|
-| scale.js | Scale 베이스 클래스 — 옵션 병합, 라벨 스텝 상한/범위 계산, 축·그리드·라벨 draw, plotLine/plotBand/라벨 front 패스 렌더, 라벨 박스·말풍선 꼬리·hover hit 영역 |
+| scale.js | Scale 베이스 클래스 — 옵션 병합, 라벨 스텝 상한/범위 계산, 축·그리드·라벨 draw, plotLine/plotBand/라벨 pass 별 렌더(getPlotDrawPlan), 라벨 박스·말풍선 꼬리·hover hit 영역 |
 | scale.linear.js | LinearScale — nice scale(1/2/5), 4분기 calculateSteps, getExactInterval, decimalPoint 'auto'(adjustedDecimalPoint), labelSignFormat(K/M/G/T/P) 라벨 |
 | scale.logarithmic.js | LogarithmicScale — magnitude(10^floor(log10)) 기반 range 올림·interval, 0~1 특례 |
 | scale.time.js | TimeScale — normalizeTimeValue(export), interval meta(string/object/number), boundary 정렬 tick 생성, 하루의 약수 확장, tick 기반 draw, DST/연말 한계 주석 |
@@ -306,7 +310,7 @@ chart.core.js (createAxes / getAxesRange / calculateSteps / drawAxis / drawPlots
 | @/common/utils.bignumber | bnMinus/bnPlus — StepScale 경계 라벨 외삽의 부동소수점 오차 방지 |
 | lodash-es | defaultsDeep — 옵션 병합 |
 | dayjs | TimeScale/TimeCategoryScale 의 파싱·포맷·달력 연산(month/quarter/year 증가) |
-| chart.core.js (소비자) | createAxes 로 인스턴스 생성(bufferCtx 주입), calculateScaleRange→calculateLabelRange→calculateSteps→draw→drawPlotsFront 파이프라인 호출 |
+| chart.core.js (소비자) | createAxes 로 인스턴스 생성(bufferCtx 주입), calculateScaleRange→calculateLabelRange→calculateSteps→draw→drawPlotPass('below'/'above') 파이프라인 호출 |
 | render/render.snapshot.js (소비자) | `normalizeTimeValue` named import |
 
 ## Glossary
@@ -326,7 +330,7 @@ chart.core.js (createAxes / getAxesRange / calculateSteps / drawAxis / drawPlots
 | alignToGridLine | 라벨을 셀 중앙이 아닌 그리드 라인 위치에 정렬하는 labelStyle 옵션 |
 | sentinel {0, -1} | TimeCategoryScale 의 빈 윈도우 표현(minIndex 0, maxIndex −1) — "아무것도 안 그림" |
 | labelOffset | 라벨이 차지하는 상하좌우 여백. plot 영역 크기 계산에 사용 |
-| plotLine / plotBand | 축 값 기준 임계선/임계 영역 오버레이. front 패스에서 시리즈 위에 렌더 |
+| plotLine / plotBand | 축 값 기준 임계선/임계 영역 오버레이. `plot.aboveSeries`·`plot.layer` 에 따라 시리즈 아래/위에 렌더 |
 | _plotGeom | draw() 가 캐시하고 drawPlots() 가 소비하는 plot 렌더용 geometry |
 
 ## Data Flow
@@ -346,7 +350,8 @@ axesRange ── ② getLabelOffset (라벨 size → plot 여백)
 ⑤ draw(chartRect, labelOffset, stepInfo, hitInfo, selectLabelInfo[, dataLabels])
     │        축선·그리드·눈금·라벨 렌더 + _plotGeom 캐시
     ▼
-⑥ chart.core.drawPlotsFront → axis.drawPlots()
-             plotBand → plotLine → 라벨 박스(+pointer) 순서로 front 렌더,
+⑥ chart.core.drawPlotPass(ctx, pass) → axis.drawPlots({ pass, layer })
+             'below'(drawStaticLayer 끝): layer 가 below 인 bandFill/bandBorder/line
+             'above'(drawForeground): layer 가 above 인 요소 → 모든 축 라벨 박스(+pointer),
              plotLabelHitRegions 수집 → hover tooltip 판정에 사용
 ```
