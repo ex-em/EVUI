@@ -1,3 +1,10 @@
+# [3.28.0](https://github.com/ex-em/EVUI/compare/3.27.1...3.28.0) (2026-12-22)
+
+
+### Features
+
+* **chart:** plot.layer 로 plotBand 채우기·경계선·plotLine 의 z-order 를 요소별로 지정한다 ([04b378c](https://github.com/ex-em/EVUI/commit/04b378cb04f8d161c8265e2e7797164829395e2f))
+
 ## [3.27.1](https://github.com/ex-em/EVUI/compare/3.27.0...3.27.1) (2026-12-18)
 
 
