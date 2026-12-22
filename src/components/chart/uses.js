@@ -138,6 +138,9 @@ const DEFAULT_OPTIONS = {
   plot: {
     // 임계선/밴드(plotLines·plotBands)를 series 위(true)/아래(false)에 그릴지. maxTip 은 항상 최상단.
     aboveSeries: true,
+    // 요소별 z-order: { bandFill, bandBorder, line } 에 'below' | 'above'. 지정한 요소만 aboveSeries 를
+    // 덮어쓴다. 기본값을 두지 않는다 — 키가 채워지면 aboveSeries 가 무시되기 때문. 라벨은 항상 맨 위.
+    layer: {},
   },
   provisionalBand: {
     // time x축 line/bar 의 데이터 구간에 배경과 경계선을 표시한다.

@@ -490,23 +490,28 @@ class Scale {
       }
     }
 
-    // plot(line/band/label)은 front 패스(drawPlots)로 분리 — 여기선 geometry 만 캐시한다.
-    // (z-order: series 위·maxTip 아래. chart.core.drawForeground 에서 drawTip 앞에 호출)
+    // plot(line/band/label)은 drawPlots 로 분리 — 여기선 geometry 만 캐시한다.
+    // (chart.core.drawPlotPass 가 below(series 아래)/above(series 위·maxTip 아래) 두 번 호출)
     if (this.plotBands?.length || this.plotLines?.length) {
       this._plotGeom = { aPos, axisMin, axisMax, aliasPixel, chartRect, labelOffset };
     }
   }
 
   /**
-   * plotLine/plotBand/label 그리기 (front 패스). draw() 가 캐시한 _plotGeom 으로 그린다.
-   * ctx 는 호출부(chart.core.drawPlotsFront)가 axis.ctx 로 주입(main=buffer, worker=display).
+   * plotLine/plotBand/label 그리기. draw() 가 캐시한 _plotGeom 으로 그린다.
+   * ctx 는 호출부(chart.core.drawPlotPass)가 axis.ctx 로 주입(main=buffer, worker=display).
+   * pass 를 주면 layer 가 pass 와 같은 요소만 그리고, 라벨은 'above' pass 에서 job 으로 돌려준다.
+   * @param {{pass?: 'below'|'above', layer?: object}} [opt]  미지정이면 모든 요소·라벨을 즉시 그린다
    *
-   * @returns {undefined}
+   * @returns {Function[]} 호출부가 모든 축의 band/line 뒤에 실행할 라벨 그리기 job
    */
-  drawPlots() {
+  drawPlots(opt) {
+    const labelJobs = [];
     if (!(this.plotBands?.length || this.plotLines?.length) || !this._plotGeom) {
-      return;
+      return labelJobs;
     }
+
+    const plan = this.getPlotDrawPlan(opt);
 
     const { aPos, axisMin, axisMax, aliasPixel, chartRect, labelOffset } = this._plotGeom;
     const xArea = chartRect.chartWidth - (labelOffset.left + labelOffset.right);
@@ -517,7 +522,9 @@ class Scale {
     const minY = aPos.y1 - padding; // top
     const maxY = aPos.y2; // bottom
     const bounds = { minX, maxX, minY, maxY };
-    this.plotLabelHitRegions = [];
+    if (plan.label !== 'skip') {
+      this.plotLabelHitRegions = [];
+    }
 
     this.plotBands?.forEach((plotBand) => {
       const mergedPlotBandOpt = defaultsDeep({}, plotBand, PLOT_BAND_OPTION);
@@ -544,8 +551,9 @@ class Scale {
           return;
         }
 
-        this.setPlotBandStyle(mergedPlotBandOpt);
-        this.drawXPlotBand(fromPos, toPos, minX, maxX, minY, maxY, border);
+        this.drawPlotBandParts(plan, mergedPlotBandOpt, () => {
+          this.drawXPlotBand(fromPos, toPos, minX, maxX, minY, maxY, border, plan);
+        });
       } else {
         fromPos = Canvas.calculateY(from, axisMin, axisMax, yArea, maxY);
         toPos = Canvas.calculateY(to, axisMin, axisMax, yArea, maxY);
@@ -554,11 +562,14 @@ class Scale {
           return;
         }
 
-        this.setPlotBandStyle(mergedPlotBandOpt);
-        this.drawYPlotBand(fromPos, toPos, minX, maxX, minY, maxY, border);
+        this.drawPlotBandParts(plan, mergedPlotBandOpt, () => {
+          this.drawYPlotBand(fromPos, toPos, minX, maxX, minY, maxY, border, plan);
+        });
       }
 
-      this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, from, to);
+      this.runPlotLabel(plan, labelJobs, () => {
+        this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, from, to);
+      });
     });
 
     this.plotLines?.forEach((plotLine) => {
@@ -577,8 +588,10 @@ class Scale {
           return;
         }
 
-        this.setPlotLineStyle(mergedPlotLineOpt);
-        this.drawXPlotLine(dataPos, minX, maxX, minY, maxY);
+        if (plan.line) {
+          this.setPlotLineStyle(mergedPlotLineOpt);
+          this.drawXPlotLine(dataPos, minX, maxX, minY, maxY);
+        }
       } else {
         dataPos = Canvas.calculateY(value, axisMin, axisMax, yArea, maxY);
 
@@ -586,12 +599,73 @@ class Scale {
           return;
         }
 
-        this.setPlotLineStyle(mergedPlotLineOpt);
-        this.drawYPlotLine(dataPos, minX, maxX, minY, maxY);
+        if (plan.line) {
+          this.setPlotLineStyle(mergedPlotLineOpt);
+          this.drawYPlotLine(dataPos, minX, maxX, minY, maxY);
+        }
       }
 
-      this.drawPlotLineLabel(dataPos, labelOpt, bounds, chartRect, value);
+      this.runPlotLabel(plan, labelJobs, () => {
+        this.drawPlotLineLabel(dataPos, labelOpt, bounds, chartRect, value);
+      });
     });
+
+    return labelJobs;
+  }
+
+  /**
+   * drawPlots 한 번의 호출에서 그릴 요소를 정한다.
+   * pass 가 없으면 모든 요소와 라벨을 즉시 그린다(단일 패스). pass 가 있으면 layer 값이 pass 와 같은
+   * 요소만 그리고, 라벨은 'above' pass 에서만 job 으로 미뤄 호출부가 맨 마지막에 그리게 한다.
+   * @param {{pass?: 'below'|'above', layer?: object}} [opt]
+   *
+   * @returns {{bandFill: boolean, bandBorder: boolean, line: boolean, label: string}}
+   *   label: 'now'(즉시) | 'defer'(job 반환) | 'skip'(그리지 않음)
+   */
+  getPlotDrawPlan({ pass, layer } = {}) {
+    if (!pass) {
+      return { bandFill: true, bandBorder: true, line: true, label: 'now' };
+    }
+
+    return {
+      bandFill: layer?.bandFill === pass,
+      bandBorder: layer?.bandBorder === pass,
+      line: layer?.line === pass,
+      label: pass === 'above' ? 'defer' : 'skip',
+    };
+  }
+
+  /**
+   * plotBand 의 fill/border 중 이번 pass 에 해당하는 부분이 있을 때만 스타일을 걸고 그린다.
+   * @param {object} plan              getPlotDrawPlan 결과
+   * @param {object} mergedPlotBandOpt plotBand 옵션(기본값 병합)
+   * @param {Function} draw            drawXPlotBand/drawYPlotBand 호출
+   *
+   * @returns {undefined}
+   */
+  drawPlotBandParts(plan, mergedPlotBandOpt, draw) {
+    if (!plan.bandFill && !plan.bandBorder) {
+      return;
+    }
+
+    this.setPlotBandStyle(mergedPlotBandOpt);
+    draw();
+  }
+
+  /**
+   * plot 라벨을 plan 에 따라 즉시 그리거나 job 으로 모은다.
+   * @param {object} plan          getPlotDrawPlan 결과
+   * @param {Function[]} labelJobs 미룬 라벨 job 목록
+   * @param {Function} draw        라벨 그리기
+   *
+   * @returns {undefined}
+   */
+  runPlotLabel(plan, labelJobs, draw) {
+    if (plan.label === 'now') {
+      draw();
+    } else if (plan.label === 'defer') {
+      labelJobs.push(draw);
+    }
   }
 
   /**
@@ -634,10 +708,12 @@ class Scale {
    * @param {number} maxX          Max X Position
    * @param {number} minY          Min Y Position
    * @param {number} maxY          Max Y Position
+   * @param {object} [border]      band border 옵션
+   * @param {object} [parts]       {bandFill, bandBorder} — false 인 부분은 그리지 않는다(미지정 시 모두)
    *
    * @returns {undefined}
    */
-  drawXPlotBand(fromDataX, toDataX, minX, maxX, minY, maxY, border) {
+  drawXPlotBand(fromDataX, toDataX, minX, maxX, minY, maxY, border, parts) {
     const ctx = this.ctx;
 
     if (!Number.isFinite(fromDataX) || !Number.isFinite(toDataX)) {
@@ -652,12 +728,16 @@ class Scale {
     ctx.lineTo(toDataX, minY);
     ctx.lineTo(fromDataX, minY);
 
-    ctx.fill();
+    if (parts?.bandFill !== false) {
+      ctx.fill();
+    }
 
-    this.drawPlotBandBorder(border, [
-      [fromDataX, minY, fromDataX, maxY],
-      [toDataX, minY, toDataX, maxY],
-    ]);
+    if (parts?.bandBorder !== false) {
+      this.drawPlotBandBorder(border, [
+        [fromDataX, minY, fromDataX, maxY],
+        [toDataX, minY, toDataX, maxY],
+      ]);
+    }
 
     ctx.restore();
     ctx.closePath();
@@ -731,10 +811,12 @@ class Scale {
    * @param {number} maxX          Max X Position
    * @param {number} minY          Min Y Position
    * @param {number} maxY          Max Y Position
+   * @param {object} [border]      band border 옵션
+   * @param {object} [parts]       {bandFill, bandBorder} — false 인 부분은 그리지 않는다(미지정 시 모두)
    *
    * @returns {undefined}
    */
-  drawYPlotBand(fromDataY, toDataY, minX, maxX, minY, maxY, border) {
+  drawYPlotBand(fromDataY, toDataY, minX, maxX, minY, maxY, border, parts) {
     const ctx = this.ctx;
 
     if (!Number.isFinite(fromDataY) || !Number.isFinite(toDataY)) {
@@ -749,12 +831,16 @@ class Scale {
     ctx.lineTo(maxX, fromDataY);
     ctx.lineTo(minX, fromDataY);
 
-    ctx.fill();
+    if (parts?.bandFill !== false) {
+      ctx.fill();
+    }
 
-    this.drawPlotBandBorder(border, [
-      [minX, fromDataY, maxX, fromDataY],
-      [minX, toDataY, maxX, toDataY],
-    ]);
+    if (parts?.bandBorder !== false) {
+      this.drawPlotBandBorder(border, [
+        [minX, fromDataY, maxX, fromDataY],
+        [minX, toDataY, maxX, toDataY],
+      ]);
+    }
 
     ctx.restore();
     ctx.closePath();
