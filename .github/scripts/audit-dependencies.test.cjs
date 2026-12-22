@@ -83,6 +83,20 @@ test('fails a listed tar advisory under a different package name', () => {
   });
   assert.equal(result.unexpected.length, 1);
 });
+test('accepts the listed promzard advisory only inside the npm bundle', () => {
+  const promzard = (nodes) =>
+    evaluateAudit({
+      metadata: {},
+      vulnerabilities: {
+        promzard: {
+          nodes,
+          via: [{ url: 'https://github.com/advisories/GHSA-fc4x-77cm-c82f', severity: 'high' }],
+        },
+      },
+    });
+  assert.equal(promzard(['node_modules/npm/node_modules/promzard']).unexpected.length, 0);
+  assert.equal(promzard(['node_modules/promzard']).unexpected.length, 1);
+});
 test('every exception targets a path inside the npm bundle', () => {
   for (const [, exception] of knownBundledAdvisories) {
     assert.equal(exception.node, `node_modules/npm/node_modules/${exception.name}`);

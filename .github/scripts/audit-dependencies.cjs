@@ -6,7 +6,8 @@ const { spawnSync } = require('node:child_process');
 // changes must fail. Remove an entry once npm bundles a patched version.
 // Review history: docs/security/dependency-review-3.4-2026-11-17.md,
 // docs/security/audit-bundled-npm-3.4-2026-12-03.md,
-// docs/security/audit-bundled-npm-3.4-2026-12-08.md
+// docs/security/audit-bundled-npm-3.4-2026-12-08.md,
+// docs/security/audit-bundled-npm-3.4-2026-12-22.md
 const bundled = (name, severity, ids) =>
   ids.map((id) => [
     `https://github.com/advisories/${id}`,
@@ -46,6 +47,8 @@ const knownBundledAdvisories = new Map([
     'GHSA-wpwg-r92p-fjjh',
     'GHSA-xm6h-2993-3ch9',
   ]),
+  // npm 11.21.2 bundles promzard 3.0.1 for `npm init` only. No patched promzard exists yet.
+  ...bundled('promzard', 'high', ['GHSA-fc4x-77cm-c82f']),
 ]);
 
 function evaluateAudit(report) {
