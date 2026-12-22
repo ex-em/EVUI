@@ -246,6 +246,8 @@ axesY: [{
 
 ## 9. z-order: plot front 패스 + `plot.aboveSeries` 옵션
 
+> **2026-12-22 갱신**: `plot.layer`({ bandFill, bandBorder, line } 각 `'below'|'above'`)로 요소별 z-order 를 덮어쓸 수 있다. `drawPlotsFront` 는 `drawPlotPass(ctx, pass)` 로 바뀌어 `drawStaticLayer` 끝('below')과 `drawForeground`('above')에서 두 번 호출되고, 라벨은 항상 'above' pass 에서 모든 축의 band/line 뒤에 모아 그린다. 아래 내용은 도입 당시 기록이며 현재 계약은 `src/components/chart/scale/SPEC.md` 를 따른다.
+
 기본 노출 순서: **`maxTip` > `plot(line/band/label)` > `series`** (maxTip 이 가장 앞).
 차트 옵션 **`plot.aboveSeries`(기본 true)** 로 plot 을 series 위/아래 전환. `false`면 **`maxTip > series > plot`**. maxTip 은 항상 최상단.
 

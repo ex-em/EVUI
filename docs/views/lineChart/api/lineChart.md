@@ -490,9 +490,27 @@ plotLines/plotBands(임계선·밴드)의 표시 순서(z-order) 전역 설정. 
 | 이름        | 타입    | 디폴트 | 설명                                                            | 종류(예시)    |
 | ----------- | ------- | ------ | --------------------------------------------------------------- | ------------- |
 | aboveSeries | Boolean | true   | 임계선/밴드를 series 위(true)에 그릴지, 아래(false)에 그릴지     | true / false  |
+| layer | Object | {} | 요소별 z-order. 지정한 요소만 aboveSeries 를 덮어씀 | { bandFill: 'below' } |
 
 - `true`(기본): `maxTip > plot > series`
 - `false`: `maxTip > series > plot` (임계선/밴드가 데이터 시리즈 뒤로 깔림)
+
+##### plot.layer
+
+plotBand 채우기·plotBand 경계선·plotLine 을 각각 series 위(`'above'`)/아래(`'below'`)에 그립니다. 키를 생략하거나 다른 값을 주면 `aboveSeries` 로 결정합니다(`true`→`'above'`, `false`→`'below'`). 모든 plotBand/plotLine 에 공통으로 적용됩니다. plotBand/plotLine 라벨은 옵션과 관계없이 항상 series·임계선/밴드 위(maxTip 아래)에 그립니다.
+
+| 이름       | 타입   | 디폴트          | 설명                         | 종류(예시)          |
+| ---------- | ------ | --------------- | ---------------------------- | ------------------- |
+| bandFill   | String | aboveSeries 따름 | plotBand 채우기 영역의 위치   | 'below' / 'above'   |
+| bandBorder | String | aboveSeries 따름 | plotBand 경계선(border)의 위치 | 'below' / 'above'   |
+| line       | String | aboveSeries 따름 | plotLine 의 위치              | 'below' / 'above'   |
+
+```js
+// 불투명한 임계 Range 안에서도 라인이 보이게: 채우기만 series 아래로
+plot: {
+  layer: { bandFill: 'below' },
+}
+```
 
 #### provisionalBand
 

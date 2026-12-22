@@ -2848,6 +2848,44 @@
                   "type": "Boolean",
                   "default": "true",
                   "description": "임계선/밴드를 series 위(true)에 그릴지, 아래(false)에 그릴지 설정합니다. true면 z-order는 maxTip > plot > series, false면 maxTip > series > plot입니다."
+                },
+                {
+                  "name": "layer",
+                  "type": "Object",
+                  "default": "{}",
+                  "description": "요소별 z-order입니다. 지정한 요소만 aboveSeries를 덮어씁니다. 키를 생략하거나 'below'/'above' 외의 값이면 aboveSeries로 결정합니다(true→'above', false→'below'). 모든 plotBand/plotLine에 공통 적용되며, plotBand/plotLine 라벨은 옵션과 관계없이 항상 series·임계선/밴드 위(maxTip 아래)에 그립니다.",
+                  "tryIt": {
+                    "options": "{ plot: { layer: { bandFill: 'below' } } }"
+                  },
+                  "children": [
+                    {
+                      "name": "bandFill",
+                      "type": "String",
+                      "values": [
+                        "'below'",
+                        "'above'"
+                      ],
+                      "description": "plotBand 채우기 영역을 series 아래('below')/위('above')에 그립니다. 생략 시 aboveSeries를 따릅니다."
+                    },
+                    {
+                      "name": "bandBorder",
+                      "type": "String",
+                      "values": [
+                        "'below'",
+                        "'above'"
+                      ],
+                      "description": "plotBand 경계선(border)을 series 아래('below')/위('above')에 그립니다. 생략 시 aboveSeries를 따릅니다."
+                    },
+                    {
+                      "name": "line",
+                      "type": "String",
+                      "values": [
+                        "'below'",
+                        "'above'"
+                      ],
+                      "description": "plotLine을 series 아래('below')/위('above')에 그립니다. 생략 시 aboveSeries를 따릅니다."
+                    }
+                  ]
                 }
               ]
             },
