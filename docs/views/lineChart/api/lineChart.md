@@ -267,6 +267,8 @@ const chartData =
 
 > - `from`/`to`가 `0`이어도 표시됩니다.
 > - `label.showValue: true`이면 `from`·`to` 양 끝에 각각 값 라벨이 자동 바깥배치로 표시됩니다.
+> - 값 라벨이 plot 영역 밖으로 나가면(예: `from`이 축 최솟값과 같아 하단 라벨이 x축 라벨을 가림) 자동으로 선의 안쪽(반대편)으로 뒤집혀 표시됩니다. plotLine 라벨도 같습니다.
+> - `label.hideClampedValue: true`이면 `from`/`to`가 축 범위 밖이라 축 끝으로 잘린 경계의 값 라벨을 표시하지 않습니다(밴드 채우기·테두리·반대쪽 라벨은 그대로). 기본값 `false`는 잘린 값(축 끝 값)을 표시합니다.
 
 ###### plotBandBorder
 
@@ -284,6 +286,7 @@ const chartData =
 | text            | String \| null              | null      | 라벨 텍스트(=alias). `showValue: false`면 이 값을 그대로 표시       |                                       |
 | showValue       | Boolean                     | false     | `true` → `"{text} {value}"` 합성(value는 해당 축 formatter 적용)   | true / false                          |
 | valueFormatter  | Function \| null            | null      | `showValue: true`일 때 value 포맷 override. `(value) => string`. `null`이면 축 formatter 사용 | `(v) => \`${v}%\`` |
+| hideClampedValue | Boolean                     | false     | (plotBand 전용) `showValue: true`일 때 축 범위 밖이라 축 끝으로 잘린 `from`/`to` 경계의 값 라벨을 숨김 | true / false |
 | fontSize        | Number                      | 12        | 폰트 크기                                                          |                                       |
 | fontColor       | Hex, RGB, RGBA Code(String) | '#FF0000' | 폰트 색상                                                          |                                       |
 | fillColor       | Hex, RGB, RGBA Code(String) | '#FFFFFF' | 박스 배경 색상. `rgba(...)`로 투명도 지정 가능                      |                                       |

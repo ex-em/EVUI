@@ -40,17 +40,26 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   아래) 두 번이며, 각 요소(bandFill/bandBorder/line)는 자기 layer 가 pass 와 같을 때만 그린다.
   라벨은 `'above'` pass 에서만 job 배열로 반환해 호출부가 모든 축의 band/line 뒤에 실행한다
   (pass 미지정 호출은 모든 요소·라벨을 즉시 그리는 단일 패스). plotBand 의 from/to 는
-  axisMin/axisMax 로 clamp 하고, plotLine 은 `Number.isFinite(+value)` 가 아니면 건너뛴다.
+  `clampPlotBandRange` 로 axisMin/axisMax 에 clamp 하고(사용자 값이 축 밖이라 잘린 끝은
+  `clamped.from/to` 로 표시, 미지정·축 끝과 같은 값은 잘린 것 아님 — Linear/Time 공통, step 은
+  index 기반이라 clamp 없음), plotLine 은 `Number.isFinite(+value)` 가 아니면 건너뛴다.
   위치 변환은 `Canvas.calculateX/Y`.
 - **plot 라벨 박스**: `PLOT_LINE_LABEL_OPTION` 병합 후 계산.
   반응형 3단계(`responsive.hideBelow` 미만이면 숨김 → `valueOnlyBelow` 미만이면 value 만 표시),
   `showValue`(text 와 value 합성; value 포맷은 `valueFormatter`(`(value) => string`) 가 있으면
   그 결과, 없으면 축 formatter. plotBand 는 from/to 양끝에 각각 자동
-  바깥 배치), `position`(`outside`=plot 밖 우측 여백 / `innerStart` / `innerEnd`),
+  바깥 배치, `hideClampedValue` 면 clamped 끝의 값 라벨만 생략),
+  `position`(`outside`=plot 밖 우측 여백 / `innerStart` / `innerEnd`),
   X축 라벨은 position/verticalAlign 무시하고 항상 plot 상단(`computeTopLabelBox`),
   말풍선 꼬리(`pointer.show`, 높이 4·밑변 절반 4 고정, maxTip 과 동일 크기),
   `borderRadius`, `padding`(number 또는 상하좌우 객체), `textOverflow: 'ellipsis'`,
   value-only 상태에서 `showTextOnHover.use` 면 hover hit 영역을 `plotLabelHitRegions` 에 수집.
+- **plot 라벨 영역 보정** (`fitLabelInBounds`): 선 기준 한쪽에 붙는 라벨 박스가 bounds
+  (minX/maxX/minY/maxY) 밖으로 나가면 선의 반대쪽으로 뒤집는다. Y축 가로선(inner·outside)은
+  `verticalAlign` top↔bottom(minY/maxY 판정), X축 세로선(상단 `computeTopLabelBox`·inner)은
+  `textAlign` left↔right(minX/maxX 판정). 꼬리 방향·hover hit 영역은 뒤집힌 박스를 따른다.
+  뒤집어도 밖이면(영역이 라벨보다 작음) 원래 배치 유지, middle/center 는 대상 아님.
+  배치 계산 자체는 `layoutTopLabelBox`/`layoutInnerLabelBox`(판정 없음).
 
 ### LinearScale (scale.linear.js)
 
@@ -257,6 +266,11 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
 - plot 라벨 `showValue: true` 에서 `valueFormatter` 가 없으면 축 formatter 결과가,
   있으면 그 반환값이 value 로 합성된다(value-only 상태 포함). 반환이 null/undefined 면
   축 formatter 로 폴백하고, 숫자 반환은 문자열로 변환해 그대로 쓴다.
+- plot 라벨은 선 기준 정렬(top/bottom, left/right)로 plot 영역을 벗어나면 반대쪽으로 뒤집힌다
+  — 축과 겹치지 않는 라벨의 위치는 바뀌지 않는다. 옵션 없이 항상 동작한다.
+- plotBand `label.hideClampedValue`(기본 false): true 면 사용자 from/to 가 축 범위 밖이라
+  축 끝으로 잘린 경계의 값 라벨만 그리지 않는다(반대쪽 라벨·채우기·테두리 유지). 값이 축 끝과
+  정확히 같거나 미지정이면 잘린 것이 아니므로 표시한다. false 는 잘린 값(축 끝 값)을 표시한다.
 
 ## Architecture
 

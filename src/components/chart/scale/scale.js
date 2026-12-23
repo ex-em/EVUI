@@ -10,6 +10,34 @@ import {
 } from '../helpers/helpers.constant';
 import Util from '../helpers/helpers.util';
 
+// plot 라벨이 영역 밖으로 나갈 때 뒤집을 반대 정렬(선 기준 반대편)
+const PLOT_LABEL_FLIP = {
+  verticalAlign: { top: 'bottom', bottom: 'top' },
+  textAlign: { left: 'right', right: 'left' },
+};
+const PLOT_LABEL_BOUNDS_EPS = 1e-6;
+
+/**
+ * 라벨 박스가 key 방향으로 plot 영역 안에 있는지.
+ * @param {object} box     { left, top, right, bottom }
+ * @param {object} bounds  { minX, maxX, minY, maxY }
+ * @param {string} key     'verticalAlign'(세로 판정) | 'textAlign'(가로 판정)
+ *
+ * @returns {boolean}
+ */
+const isLabelBoxInBounds = (box, bounds, key) => {
+  if (key === 'textAlign') {
+    return (
+      box.left >= bounds.minX - PLOT_LABEL_BOUNDS_EPS &&
+      box.right <= bounds.maxX + PLOT_LABEL_BOUNDS_EPS
+    );
+  }
+  return (
+    box.top >= bounds.minY - PLOT_LABEL_BOUNDS_EPS &&
+    box.bottom <= bounds.maxY + PLOT_LABEL_BOUNDS_EPS
+  );
+};
+
 class Scale {
   constructor(type, axisOpt, ctx, options) {
     const merged = defaultsDeep({}, axisOpt, AXIS_OPTION);
@@ -534,12 +562,12 @@ class Scale {
         label: labelOpt,
         border,
       } = mergedPlotBandOpt;
-      const from = !Util.isNullOrUndefined(userDefinedFrom)
-        ? Math.max(userDefinedFrom, axisMin)
-        : axisMin;
-      const to = !Util.isNullOrUndefined(userDefinedTo)
-        ? Math.min(userDefinedTo, axisMax)
-        : axisMax;
+      const { from, to, clamped } = this.clampPlotBandRange(
+        userDefinedFrom,
+        userDefinedTo,
+        axisMin,
+        axisMax,
+      );
 
       let fromPos;
       let toPos;
@@ -568,7 +596,7 @@ class Scale {
       }
 
       this.runPlotLabel(plan, labelJobs, () => {
-        this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, from, to);
+        this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, from, to, clamped);
       });
     });
 
@@ -611,6 +639,29 @@ class Scale {
     });
 
     return labelJobs;
+  }
+
+  /**
+   * plotBand from/to 를 축 범위로 자른다. 미지정 끝은 축 끝(axisMin/axisMax)을 쓴다.
+   * clamped 는 사용자 값이 축 범위 밖이라 축 끝으로 잘린 경우만 true(값이 축 끝과 같거나 미지정이면 false).
+   * @param {number} [userFrom]  사용자 from
+   * @param {number} [userTo]    사용자 to
+   * @param {number} axisMin     축 최솟값
+   * @param {number} axisMax     축 최댓값
+   *
+   * @returns {{ from: number, to: number, clamped: { from: boolean, to: boolean } }}
+   */
+  clampPlotBandRange(userFrom, userTo, axisMin, axisMax) {
+    const hasFrom = !Util.isNullOrUndefined(userFrom);
+    const hasTo = !Util.isNullOrUndefined(userTo);
+    return {
+      from: hasFrom ? Math.max(userFrom, axisMin) : axisMin,
+      to: hasTo ? Math.min(userTo, axisMax) : axisMax,
+      clamped: {
+        from: hasFrom && userFrom < axisMin,
+        to: hasTo && userTo > axisMax,
+      },
+    };
   }
 
   /**
@@ -1065,36 +1116,64 @@ class Scale {
 
     // Y축 기존 바깥(우측 여백): plot 우측 끝(maxX) 바로 바깥에 박스를 두고 텍스트는 박스 안 중앙 정렬.
     // (textAlign:'left' + textX=maxX+labelWidth 는 텍스트가 박스를 넘어 우측 여백 밖으로 나가 안 보였음)
+    // 박스가 plot 위/아래 밖으로 나가면 선 반대쪽으로 뒤집는다(fitLabelInBounds).
     const boxWidth = labelWidth + padLeft + padRight;
     const boxHeight = fontSize + padTop + padBottom;
     const left = maxX + padLeft;
     const right = left + boxWidth;
-    let top;
-    let bottom;
-    switch (labelOpt.verticalAlign) {
-      case 'top': // 선 위
-        bottom = dataPos;
-        top = bottom - boxHeight;
-        break;
-      case 'bottom': // 선 아래
-        top = dataPos;
-        bottom = top + boxHeight;
-        break;
-      case 'middle':
-      default:
-        top = dataPos - boxHeight / 2;
-        bottom = dataPos + boxHeight / 2;
-        break;
+    const layout = (opt) => {
+      let top;
+      let bottom;
+      switch (opt.verticalAlign) {
+        case 'top': // 선 위
+          bottom = dataPos;
+          top = bottom - boxHeight;
+          break;
+        case 'bottom': // 선 아래
+          top = dataPos;
+          bottom = top + boxHeight;
+          break;
+        case 'middle':
+        default:
+          top = dataPos - boxHeight / 2;
+          bottom = dataPos + boxHeight / 2;
+          break;
+      }
+
+      return {
+        textX: left + padLeft + labelWidth / 2,
+        textY: top + padTop + fontSize / 2,
+        textAlign: 'center',
+        textBaseline: 'middle',
+        box: { left, top, right, bottom },
+        pointerEdge: 'left',
+      };
+    };
+
+    return this.fitLabelInBounds(layout, labelOpt, bounds, 'verticalAlign');
+  }
+
+  /**
+   * 라벨 박스가 plot 영역(bounds) 밖으로 나가면 선의 반대쪽으로 뒤집은 배치를 돌려준다.
+   * - 'verticalAlign'(가로선): top↔bottom, 판정은 minY/maxY.
+   * - 'textAlign'(세로선): left↔right, 판정은 minX/maxX.
+   * 뒤집어도 영역 밖(영역이 라벨보다 작은 등)이거나 middle/center 처럼 반대쪽이 없으면 원래 배치를 유지한다.
+   * @param {Function} layout   (labelOpt) => positions
+   * @param {object}   labelOpt 정규화된 라벨 옵션
+   * @param {object}   bounds   { minX, maxX, minY, maxY }
+   * @param {string}   key      'verticalAlign' | 'textAlign'
+   *
+   * @returns {object} positions
+   */
+  fitLabelInBounds(layout, labelOpt, bounds, key) {
+    const positions = layout(labelOpt);
+    const opposite = PLOT_LABEL_FLIP[key]?.[labelOpt[key]];
+    if (!opposite || isLabelBoxInBounds(positions.box, bounds, key)) {
+      return positions;
     }
 
-    return {
-      textX: left + padLeft + labelWidth / 2,
-      textY: top + padTop + fontSize / 2,
-      textAlign: 'center',
-      textBaseline: 'middle',
-      box: { left, top, right, bottom },
-      pointerEdge: 'left',
-    };
+    const flipped = layout({ ...labelOpt, [key]: opposite });
+    return isLabelBoxInBounds(flipped.box, bounds, key) ? flipped : positions;
   }
 
   /**
@@ -1107,6 +1186,24 @@ class Scale {
    * @returns {object}
    */
   computeTopLabelBox(lineX, labelOpt, bounds) {
+    // textAlign left/right 박스가 plot 좌/우 밖으로 나가면 선 반대쪽으로 뒤집는다.
+    return this.fitLabelInBounds(
+      (opt) => this.layoutTopLabelBox(lineX, opt, bounds),
+      labelOpt,
+      bounds,
+      'textAlign',
+    );
+  }
+
+  /**
+   * computeTopLabelBox 의 배치 계산(영역 판정 없음).
+   * @param {number} lineX     세로 임계선 x 좌표
+   * @param {object} labelOpt  정규화된 라벨 옵션
+   * @param {object} bounds    { minX, maxX, minY, maxY }
+   *
+   * @returns {object}
+   */
+  layoutTopLabelBox(lineX, labelOpt, bounds) {
     const { labelWidth, fontSize, padTop, padRight, padBottom, padLeft, textAlign } = labelOpt;
     const { minY } = bounds;
     const boxWidth = labelWidth + padLeft + padRight;
@@ -1159,6 +1256,25 @@ class Scale {
    * @returns {object}
    */
   computeInnerLabelBox(linePos, labelOpt, bounds) {
+    // 박스가 plot 밖으로 나가면 선 반대쪽으로 뒤집는다(가로선 verticalAlign, 세로선 textAlign).
+    // 꼬리 방향(pointerEdge)도 뒤집힌 정렬 기준으로 다시 계산된다.
+    return this.fitLabelInBounds(
+      (opt) => this.layoutInnerLabelBox(linePos, opt, bounds),
+      labelOpt,
+      bounds,
+      this.type === 'x' ? 'textAlign' : 'verticalAlign',
+    );
+  }
+
+  /**
+   * computeInnerLabelBox 의 배치 계산(영역 판정 없음).
+   * @param {number} linePos   임계선 위치(type y → y좌표, type x → x좌표)
+   * @param {object} labelOpt  정규화된 라벨 옵션
+   * @param {object} bounds    { minX, maxX, minY, maxY }
+   *
+   * @returns {object}
+   */
+  layoutInnerLabelBox(linePos, labelOpt, bounds) {
     const {
       labelWidth,
       fontSize,
@@ -1473,10 +1589,12 @@ class Scale {
    * @param {object} chartRect  chartRect
    * @param {number} fromValue  from edge 값
    * @param {number} toValue    to edge 값
+   * @param {object} [clamped]  { from, to } — 사용자 값이 축 범위 밖이라 축 끝으로 잘린 edge.
+   *                            label.hideClampedValue 면 잘린 edge 의 값 라벨을 그리지 않는다.
    *
    * @returns {undefined}
    */
-  drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, fromValue, toValue) {
+  drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, fromValue, toValue, clamped) {
     if (!labelOpt?.show) {
       return;
     }
@@ -1493,8 +1611,19 @@ class Scale {
         this.type === 'x'
           ? { textAlign: fromLower ? 'right' : 'left' }
           : { verticalAlign: fromLower ? 'top' : 'bottom' };
-      this.drawPlotLineLabel(fromPos, { ...labelOpt, ...fromOverride }, bounds, chartRect, fromValue);
-      this.drawPlotLineLabel(toPos, { ...labelOpt, ...toOverride }, bounds, chartRect, toValue);
+      const hideClamped = !!labelOpt.hideClampedValue;
+      if (!(hideClamped && clamped?.from)) {
+        this.drawPlotLineLabel(
+          fromPos,
+          { ...labelOpt, ...fromOverride },
+          bounds,
+          chartRect,
+          fromValue,
+        );
+      }
+      if (!(hideClamped && clamped?.to)) {
+        this.drawPlotLineLabel(toPos, { ...labelOpt, ...toOverride }, bounds, chartRect, toValue);
+      }
       return;
     }
 

@@ -772,6 +772,16 @@
                           "description": "true이면 '{text} {value}' 형태로 합성해 표시합니다(value는 해당 축 formatter 적용)."
                         },
                         {
+                          "name": "hideClampedValue",
+                          "type": "Boolean",
+                          "default": "false",
+                          "description": "showValue가 true일 때, from/to가 축 범위 밖이라 축 끝으로 잘린 경계의 값 라벨을 표시하지 않습니다. 반대쪽 경계 라벨과 밴드 채우기·테두리는 그대로 표시합니다. 값이 축 끝과 정확히 같으면 잘린 것이 아니므로 표시합니다.",
+                          "values": [
+                            "true",
+                            "false"
+                          ]
+                        },
+                        {
                           "name": "fontSize",
                           "type": "Number",
                           "default": "12",
@@ -1716,6 +1726,16 @@
                           "type": "Boolean",
                           "default": "false",
                           "description": "true이면 '{text} {value}' 형태로 합성해 표시합니다(value는 해당 축 formatter 적용)."
+                        },
+                        {
+                          "name": "hideClampedValue",
+                          "type": "Boolean",
+                          "default": "false",
+                          "description": "showValue가 true일 때, from/to가 축 범위 밖이라 축 끝으로 잘린 경계의 값 라벨을 표시하지 않습니다. 반대쪽 경계 라벨과 밴드 채우기·테두리는 그대로 표시합니다. 값이 축 끝과 정확히 같으면 잘린 것이 아니므로 표시합니다.",
+                          "values": [
+                            "true",
+                            "false"
+                          ]
                         },
                         {
                           "name": "fontSize",
