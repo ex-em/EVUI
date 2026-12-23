@@ -24,7 +24,7 @@
 
 - 권고 내용: promzard 가 템플릿을 불러올 때 context 객체의 **속성 이름**을 검증 없이 함수 인자 목록에 넣고 `vm.runInThisContext()` 로 실행한다. 속성 이름을 조작할 수 있는 공격자가 코드를 주입할 수 있다.
 - 번들 npm 안에서 promzard 를 부르는 곳은 `init-package-json` 하나이고, 이는 `npm init` 명령(`lib/commands/init.js`)에서만 쓰인다.
-- 이 저장소의 CI·릴리스는 `npm init` 을 실행하지 않는다. 릴리스에서 번들 npm 은 `npm version`·`npm publish` 에만 쓰인다. 경로별 평가는 [2026-12-03 문서](audit-bundled-npm-3.4-2026-12-03.md#노출-평가)와 같다.
+- 이 저장소의 CI·릴리스는 `npm init` 을 실행하지 않는다. 릴리스에서 번들 npm 은 `npm version` 에만 쓰인다(`npmPublish: false`, 배포는 러너 npm 의 `npm stage publish`). 경로별 평가는 [2026-12-03 문서](audit-bundled-npm-3.4-2026-12-03.md#노출-평가)와 같다.
 
 배포 라이브러리의 runtime dependency 에는 npm CLI 가 포함되지 않는다.
 
