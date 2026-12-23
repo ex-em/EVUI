@@ -1,4 +1,6 @@
 const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 
 // npm ships these dependencies inside its tarball. npm overrides cannot replace
 // them. Each exception is tied to one advisory ID, the exact bundled path, and
@@ -55,20 +57,29 @@ const knownBundledAdvisories = new Map([
 ]);
 
 // Dev-only packages outside the npm bundle that have no patched version reachable through
-// their parent. Same matching rules: advisory ID, exact path, exact severity. Keep this list
-// short and remove an entry once the parent can take a patched version.
-const devOnly = (name, severity, ids) =>
+// their parent. Same matching rules: advisory ID, exact path, exact severity. In addition the
+// dependency chain in package-lock.json must match `chain` exactly: for each package, the set of
+// lock entries that depend on it. A new dependent (which may call the vulnerable code) fails.
+// Keep this list short and remove an entry once the parent can take a patched version.
+const devOnly = (name, severity, chain, ids) =>
   ids.map((id) => [
     `https://github.com/advisories/${id}`,
-    { name, severity, node: `node_modules/${name}` },
+    { name, severity, node: `node_modules/${name}`, chain },
   ]);
 
+// root (devDependency) -> postcss-html 2.0.1 -> htmlparser2 9.1.0 -> domutils 3.2.2.
+// domutils is fixed in >=4.1.0 and htmlparser2 >=11 accepts it, but postcss-html 2.0.1 (latest)
+// pins htmlparser2 ^9.1.0. postcss-html uses only the streaming Parser/Tokenizer, not the
+// affected domutils helpers.
+const domutilsChain = [
+  ['domutils', ['node_modules/htmlparser2']],
+  ['htmlparser2', ['node_modules/postcss-html']],
+  ['postcss-html', ['']],
+];
+
 const knownDevOnlyAdvisories = new Map([
-  // stylelint -> postcss-html 2.0.1 -> htmlparser2 9.1.0 -> domutils 3.2.2. Fixed only in
-  // domutils >=4.1.0, which no htmlparser2 release accepts yet. postcss-html uses only the
-  // streaming Parser/Tokenizer, not the affected domutils helpers.
-  ...devOnly('domutils', 'high', ['GHSA-42h4-gpjh-8xhf', 'GHSA-67qx-9g9r-35qr']),
-  ...devOnly('domutils', 'moderate', [
+  ...devOnly('domutils', 'high', domutilsChain, ['GHSA-42h4-gpjh-8xhf', 'GHSA-67qx-9g9r-35qr']),
+  ...devOnly('domutils', 'moderate', domutilsChain, [
     'GHSA-qx47-vpjg-465w',
     'GHSA-f3vc-4w2g-4762',
     'GHSA-5pwf-qwq7-cwxj',
@@ -76,9 +87,39 @@ const knownDevOnlyAdvisories = new Map([
   ]),
 ]);
 
+const DEPENDENCY_FIELDS = [
+  'dependencies',
+  'devDependencies',
+  'optionalDependencies',
+  'peerDependencies',
+];
+
+// Lock entries (outside the npm bundle) that declare `name` as a dependency, sorted.
+function findDependents(lock, name) {
+  return Object.entries(lock.packages)
+    .filter(([key]) => !key.startsWith('node_modules/npm/'))
+    .filter(([, pkg]) => DEPENDENCY_FIELDS.some((field) => pkg[field] && name in pkg[field]))
+    .map(([key]) => key)
+    .sort();
+}
+
+function matchesChain(lock, chain) {
+  if (!lock || !lock.packages) {
+    return false;
+  }
+  return chain.every(([name, expected]) => {
+    const actual = findDependents(lock, name);
+    return actual.length === expected.length && actual.every((key, i) => key === expected[i]);
+  });
+}
+
 const knownAdvisories = new Map([...knownBundledAdvisories, ...knownDevOnlyAdvisories]);
 
-function evaluateAudit(report) {
+/**
+ * @param {object} report  `npm audit --json` result
+ * @param {object} [lock]  package-lock.json (required for exceptions that declare a `chain`)
+ */
+function evaluateAudit(report, lock) {
   if (report.error || !report.metadata || !report.vulnerabilities) {
     throw new Error('npm audit did not return a complete vulnerability report');
   }
@@ -92,7 +133,8 @@ function evaluateAudit(report) {
         exception.name === name &&
         advisory.severity === exception.severity &&
         entry.nodes.length > 0 &&
-        entry.nodes.every((node) => node === exception.node);
+        entry.nodes.every((node) => node === exception.node) &&
+        (!exception.chain || matchesChain(lock, exception.chain));
       (allowed ? known : unexpected).push({
         name,
         severity: advisory.severity,
@@ -122,7 +164,10 @@ if (require.main === module) {
       throw result.error || new Error(result.stderr || `npm audit exited with ${result.status}`);
     }
     const report = JSON.parse(result.stdout);
-    const { known, unexpected } = evaluateAudit(report);
+    const lock = JSON.parse(
+      fs.readFileSync(path.join(__dirname, '..', '..', 'package-lock.json'), 'utf8'),
+    );
+    const { known, unexpected } = evaluateAudit(report, lock);
     console.log('Full npm audit totals:', report.metadata.vulnerabilities);
     for (const entry of known) console.warn('Known unresolved advisory:', entry);
     for (const entry of unexpected) console.error('Unexpected dependency advisory:', entry);
@@ -133,4 +178,9 @@ if (require.main === module) {
   }
 }
 
-module.exports = { evaluateAudit, knownBundledAdvisories, knownDevOnlyAdvisories };
+module.exports = {
+  evaluateAudit,
+  findDependents,
+  knownBundledAdvisories,
+  knownDevOnlyAdvisories,
+};
