@@ -12,6 +12,10 @@
       <span class="label">value 표시</span>
       <ev-toggle v-model="label.showValue" />
     </div>
+    <div class="field">
+      <span class="label">축 밖 잘린 값 숨김(band)</span>
+      <ev-toggle v-model="label.hideClampedValue" />
+    </div>
     <div v-if="axis === 'y'" class="field">
       <span class="label">위치(position)</span>
       <ev-select v-model="label.position" :items="positionList" />

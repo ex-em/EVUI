@@ -849,12 +849,12 @@ class TimeScale extends Scale {
         label: labelOpt,
         border,
       } = mergedPlotBandOpt;
-      const from = !Util.isNullOrUndefined(userDefinedFrom)
-        ? Math.max(userDefinedFrom, axisMin)
-        : axisMin;
-      const to = !Util.isNullOrUndefined(userDefinedTo)
-        ? Math.min(userDefinedTo, axisMax)
-        : axisMax;
+      const { from, to, clamped } = this.clampPlotBandRange(
+        userDefinedFrom,
+        userDefinedTo,
+        axisMin,
+        axisMax,
+      );
 
       let fromPos;
       let toPos;
@@ -883,7 +883,7 @@ class TimeScale extends Scale {
       }
 
       this.runPlotLabel(plan, labelJobs, () => {
-        this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, from, to);
+        this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, from, to, clamped);
       });
     });
 
