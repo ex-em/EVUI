@@ -1,6 +1,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { evaluateAudit, knownBundledAdvisories } = require('./audit-dependencies.cjs');
+const {
+  evaluateAudit,
+  knownBundledAdvisories,
+  knownDevOnlyAdvisories,
+} = require('./audit-dependencies.cjs');
+
 const url = 'https://github.com/advisories/GHSA-g3hv-75wg-m249';
 const report = (nodes, advisory = { url, severity: 'moderate' }) => ({
   metadata: {},
@@ -96,6 +101,47 @@ test('accepts the listed promzard advisory only inside the npm bundle', () => {
     });
   assert.equal(promzard(['node_modules/npm/node_modules/promzard']).unexpected.length, 0);
   assert.equal(promzard(['node_modules/promzard']).unexpected.length, 1);
+});
+test('accepts the listed postcss-selector-parser advisory only inside the npm bundle', () => {
+  const parser = (nodes) =>
+    evaluateAudit({
+      metadata: {},
+      vulnerabilities: {
+        'postcss-selector-parser': {
+          nodes,
+          via: [{ url: 'https://github.com/advisories/GHSA-67xj-gfww-g738', severity: 'moderate' }],
+        },
+      },
+    });
+  const bundledPath = 'node_modules/npm/node_modules/postcss-selector-parser';
+  assert.equal(parser([bundledPath]).unexpected.length, 0);
+  assert.equal(parser(['node_modules/postcss-selector-parser']).unexpected.length, 1);
+});
+test('accepts the listed domutils advisories only at the top-level dev path', () => {
+  const domutils = (nodes, severity = 'high') =>
+    evaluateAudit({
+      metadata: {},
+      vulnerabilities: {
+        domutils: {
+          nodes,
+          via: [{ url: 'https://github.com/advisories/GHSA-42h4-gpjh-8xhf', severity }],
+        },
+      },
+    });
+  assert.equal(domutils(['node_modules/domutils']).known.length, 1);
+  assert.equal(domutils(['node_modules/domutils']).unexpected.length, 0);
+  // nested copy, npm bundle path, or severity change must still fail
+  assert.equal(domutils(['node_modules/foo/node_modules/domutils']).unexpected.length, 1);
+  assert.equal(domutils(['node_modules/npm/node_modules/domutils']).unexpected.length, 1);
+  assert.equal(domutils(['node_modules/domutils'], 'critical').unexpected.length, 1);
+});
+test('dev-only exceptions are limited to top-level domutils', () => {
+  for (const [, exception] of knownDevOnlyAdvisories) {
+    assert.equal(exception.name, 'domutils');
+    assert.equal(exception.node, 'node_modules/domutils');
+    assert.ok(['moderate', 'high'].includes(exception.severity));
+  }
+  assert.equal(knownDevOnlyAdvisories.size, 6);
 });
 test('every exception targets a path inside the npm bundle', () => {
   for (const [, exception] of knownBundledAdvisories) {

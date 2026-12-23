@@ -7,7 +7,8 @@ const { spawnSync } = require('node:child_process');
 // Review history: docs/security/dependency-review-3.4-2026-11-17.md,
 // docs/security/audit-bundled-npm-3.4-2026-12-03.md,
 // docs/security/audit-bundled-npm-3.4-2026-12-08.md,
-// docs/security/audit-bundled-npm-3.4-2026-12-22.md
+// docs/security/audit-bundled-npm-3.4-2026-12-22.md,
+// docs/security/audit-3.4-2026-12-23.md
 const bundled = (name, severity, ids) =>
   ids.map((id) => [
     `https://github.com/advisories/${id}`,
@@ -49,7 +50,33 @@ const knownBundledAdvisories = new Map([
   ]),
   // npm 11.21.2 bundles promzard 3.0.1 for `npm init` only. No patched promzard exists yet.
   ...bundled('promzard', 'high', ['GHSA-fc4x-77cm-c82f']),
+  // npm <=12.2.3 bundles postcss-selector-parser 7.1.6 for `npm query`/`npm sbom` only.
+  ...bundled('postcss-selector-parser', 'moderate', ['GHSA-67xj-gfww-g738']),
 ]);
+
+// Dev-only packages outside the npm bundle that have no patched version reachable through
+// their parent. Same matching rules: advisory ID, exact path, exact severity. Keep this list
+// short and remove an entry once the parent can take a patched version.
+const devOnly = (name, severity, ids) =>
+  ids.map((id) => [
+    `https://github.com/advisories/${id}`,
+    { name, severity, node: `node_modules/${name}` },
+  ]);
+
+const knownDevOnlyAdvisories = new Map([
+  // stylelint -> postcss-html 2.0.1 -> htmlparser2 9.1.0 -> domutils 3.2.2. Fixed only in
+  // domutils >=4.1.0, which no htmlparser2 release accepts yet. postcss-html uses only the
+  // streaming Parser/Tokenizer, not the affected domutils helpers.
+  ...devOnly('domutils', 'high', ['GHSA-42h4-gpjh-8xhf', 'GHSA-67qx-9g9r-35qr']),
+  ...devOnly('domutils', 'moderate', [
+    'GHSA-qx47-vpjg-465w',
+    'GHSA-f3vc-4w2g-4762',
+    'GHSA-5pwf-qwq7-cwxj',
+    'GHSA-pvqx-4ghw-x6gp',
+  ]),
+]);
+
+const knownAdvisories = new Map([...knownBundledAdvisories, ...knownDevOnlyAdvisories]);
 
 function evaluateAudit(report) {
   if (report.error || !report.metadata || !report.vulnerabilities) {
@@ -59,7 +86,7 @@ function evaluateAudit(report) {
   const unexpected = [];
   for (const [name, entry] of Object.entries(report.vulnerabilities)) {
     for (const advisory of entry.via.filter((via) => typeof via !== 'string')) {
-      const exception = knownBundledAdvisories.get(advisory.url);
+      const exception = knownAdvisories.get(advisory.url);
       const allowed =
         exception &&
         exception.name === name &&
@@ -97,7 +124,7 @@ if (require.main === module) {
     const report = JSON.parse(result.stdout);
     const { known, unexpected } = evaluateAudit(report);
     console.log('Full npm audit totals:', report.metadata.vulnerabilities);
-    for (const entry of known) console.warn('Unresolved upstream npm bundled advisory:', entry);
+    for (const entry of known) console.warn('Known unresolved advisory:', entry);
     for (const entry of unexpected) console.error('Unexpected dependency advisory:', entry);
     process.exitCode = unexpected.length ? 1 : 0;
   } catch (error) {
@@ -106,4 +133,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { evaluateAudit, knownBundledAdvisories };
+module.exports = { evaluateAudit, knownBundledAdvisories, knownDevOnlyAdvisories };
