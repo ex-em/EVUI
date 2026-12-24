@@ -464,7 +464,10 @@ class StepScale extends Scale {
     const minY = aPos.y1 + padding;
     const maxY = aPos.y2;
     const labelGap = (endPoint - startPoint) / (this.labelStyle.show ? labels.length : 1);
-    const bounds = { minX, maxX, minY, maxY };
+    // 경계 위치(fromPos 등)는 padding 없이 aPos 기준이므로, 라벨 영역 판정도 aPos 기준으로 한다.
+    // (minX/minY 는 그리기용으로 padding 만큼 안쪽이라 from: 0 라벨이 뒤집어도 판정에 실패했다)
+    const fitArea = { minX: aPos.x1, maxX: aPos.x2, minY: aPos.y1, maxY: aPos.y2 };
+    const bounds = { minX, maxX, minY, maxY, fitArea };
     if (plan.label !== 'skip') {
       this.plotLabelHitRegions = [];
     }
