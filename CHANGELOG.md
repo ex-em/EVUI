@@ -1,3 +1,17 @@
+# [3.29.0](https://github.com/ex-em/EVUI/compare/3.28.0...3.29.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* **chart:** step 축 라벨 영역 판정에 경계 좌표 반올림을 반영한다 ([557e4c8](https://github.com/ex-em/EVUI/commit/557e4c871be78ff4a966dc6dedbfa695cb868d43))
+* **chart:** 뒤집힌 plot 라벨이 다른 plot 라벨과 겹치면 뒤집지 않는다 ([e863061](https://github.com/ex-em/EVUI/commit/e8630618cf49eb769a6568566db2b235ac37761a))
+* **chart:** 뒤집힌 밴드 경계 라벨이 반대편 라벨과 겹치면 뒤집지 않고 StepScale 판정 기준을 맞춘다 ([249a156](https://github.com/ex-em/EVUI/commit/249a1568e673fa2e864294e582d3fcf6151e75ef))
+
+
+### Features
+
+* **chart:** plot 라벨을 영역 안쪽으로 뒤집고 plotBand label.hideClampedValue 를 추가한다 ([702068f](https://github.com/ex-em/EVUI/commit/702068f117cf87dea926af07d26926b33a551ce3))
+
 # [3.28.0](https://github.com/ex-em/EVUI/compare/3.27.1...3.28.0) (2026-12-22)
 
 
