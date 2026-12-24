@@ -391,7 +391,7 @@ describe('밴드 양 끝 라벨 겹침 (A 보정)', () => {
 
 describe('StepScale 경계 라벨 영역 보정', () => {
   // aPos x 50~450, labels 4개 → labelGap 100
-  const makeStep = (type) => {
+  const makeStep = (type, aPos = GEOM.aPos) => {
     const scale = makeScale({
       Proto: StepScale,
       type,
@@ -401,9 +401,9 @@ describe('StepScale 경계 라벨 영역 보정', () => {
       labels: ['a', 'b', 'c', 'd'],
       labelStyle: { show: true },
       _plotGeom: {
-        aPos: GEOM.aPos,
-        startPoint: type === 'x' ? GEOM.aPos.x1 : GEOM.aPos.y2,
-        endPoint: type === 'x' ? GEOM.aPos.x2 : GEOM.aPos.y1,
+        aPos,
+        startPoint: type === 'x' ? aPos.x1 : aPos.y2,
+        endPoint: type === 'x' ? aPos.x2 : aPos.y1,
         chartRect: GEOM.chartRect,
         aliasPixel: 0.5,
       },
@@ -427,5 +427,25 @@ describe('StepScale 경계 라벨 영역 보정', () => {
 
     expect(byLabel(scale, 'Range 0').positions.box.bottom).toBe(320 - 2);
     expect(byLabel(scale, 'Range 4').positions.box.top).toBe(20 + 2);
+  });
+
+  it('x축: 경계 좌표가 소수점이라 반올림돼도(503.5 → 504) 안쪽으로 뒤집는다', () => {
+    const aPos = { x1: 50.4, x2: 503.5, y1: 20, y2: 320 };
+    const scale = makeStep('x', aPos);
+    scale.drawPlots();
+
+    // fromPos = round(50.4) = 50, toPos = round(503.5) = 504
+    expect(byLabel(scale, 'Range 0').positions.box.left).toBe(50);
+    expect(byLabel(scale, 'Range 4').positions.box.right).toBe(504);
+  });
+
+  it('y축: 경계 좌표가 소수점이라 반올림돼도 안쪽으로 뒤집는다', () => {
+    const aPos = { x1: 50, x2: 450, y1: 20.5, y2: 319.5 };
+    const scale = makeStep('y', aPos);
+    scale.drawPlots();
+
+    // fromPos = round(319.5) = 320, toPos = round(20.5) = 21
+    expect(byLabel(scale, 'Range 0').positions.box.bottom).toBe(320 - 2);
+    expect(byLabel(scale, 'Range 4').positions.box.top).toBe(21 + 2);
   });
 });
