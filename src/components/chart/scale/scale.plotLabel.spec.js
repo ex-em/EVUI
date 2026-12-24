@@ -5,8 +5,10 @@ import StepScale from './scale.step';
 import EvChart from '../chart.core';
 
 /**
- * plot 라벨 영역 보정(A: 영역 밖이면 선 반대쪽으로 뒤집기)과
- * plotBand label.hideClampedValue(B: 축 끝으로 잘린 경계의 값 라벨 숨김) 회귀 가드.
+ * plot 라벨 영역 보정(A: 영역 밖이면 선 반대쪽으로 뒤집기),
+ * plotBand label.hideClampedValue(B: 축 끝으로 잘린 경계의 값 라벨 숨김),
+ * 좁은 plotBand 경계 라벨 합치기(C: 두 라벨을 영역 안에 따로 둘 수 없으면 "작은 값~큰 값" 하나)
+ * 회귀 가드.
  *
  * GEOM 기준 bounds: minX=50, maxX=451.5, minY=18.5, maxY=320 (aliasPixel 0.5 → padding 1.5)
  * y축 값 0~100 → y 320~20, x축 값 0~100 → x 50~450.
@@ -342,28 +344,26 @@ describe('밴드 양 끝 라벨 겹침 (A 보정)', () => {
   const boxesOverlap = (a, b) =>
     a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-  it('y축: 축 끝에 붙은 좁은 밴드(0~1)는 뒤집지 않아 두 라벨이 모두 보인다', () => {
+  it('y축: 축 끝에 붙은 좁은 밴드(0~1)는 뒤집힌 라벨이 반대편과 겹치므로 한 라벨로 합친다', () => {
     const scale = makeScale({ plotBands: [{ from: 0, to: 1, label: LABEL }] });
     scale.drawPlots();
 
-    const fromBox = byLabel(scale, 'Range 0').positions.box;
-    const toBox = byLabel(scale, 'Range 1').positions.box;
-    expect(boxesOverlap(fromBox, toBox)).toBe(false);
-    // from 은 뒤집으면 to 라벨 자리와 겹치므로 원래대로 선 아래
-    expect(fromBox.top).toBe(320 + 2);
-    expect(byLabel(scale, 'Range 0').positions.pointerEdge).toBe('top');
-    expect(toBox.bottom).toBe(317 - 2);
+    // 합치기 전에는 from 라벨이 원래대로 선 아래(top=322)로 내려가 x축 라벨을 가렸다
+    expect(scale.calls.map((c) => c.label)).toEqual(['Range 0~1']);
+    const { box } = byLabel(scale, 'Range 0~1').positions;
+    expect(box.bottom).toBe(317 - 2);
+    expect(box.bottom).toBeLessThanOrEqual(BOUNDS.maxY);
   });
 
-  it('x축: 축 끝에 붙은 좁은 밴드(0~1)는 뒤집지 않아 두 라벨이 모두 보인다', () => {
+  it('x축: 축 끝에 붙은 좁은 밴드(0~1)는 뒤집힌 라벨이 반대편과 겹치므로 한 라벨로 합친다', () => {
     const scale = makeScale({ type: 'x', plotBands: [{ from: 0, to: 1, label: LABEL }] });
     scale.drawPlots();
 
-    const fromBox = byLabel(scale, 'Range 0').positions.box;
-    const toBox = byLabel(scale, 'Range 1').positions.box;
-    expect(boxesOverlap(fromBox, toBox)).toBe(false);
-    expect(fromBox.right).toBe(50); // 원래대로 선 왼쪽
-    expect(toBox.left).toBe(54); // 선 오른쪽
+    // 합치기 전에는 from 라벨이 원래대로 선 왼쪽(right=50)으로 나가 plot 밖에 그려졌다
+    expect(scale.calls.map((c) => c.label)).toEqual(['Range 0~1']);
+    const { box } = byLabel(scale, 'Range 0~1').positions;
+    expect(box.left).toBe(54); // 큰 값 경계(to) 선 오른쪽
+    expect(box.left).toBeGreaterThanOrEqual(BOUNDS.minX);
   });
 
   it('겹치지 않으면 뒤집힌 배치를 유지한다', () => {
@@ -371,6 +371,9 @@ describe('밴드 양 끝 라벨 겹침 (A 보정)', () => {
     scale.drawPlots();
 
     expect(byLabel(scale, 'Range 0').positions.box.bottom).toBe(318);
+    const fromBox = byLabel(scale, 'Range 0').positions.box;
+    const toBox = byLabel(scale, 'Range 20').positions.box;
+    expect(boxesOverlap(fromBox, toBox)).toBe(false);
   });
 
   it('둘 다 뒤집혀 겹치면 앞 라벨부터 되돌리고, 겹침이 풀린 라벨은 뒤집힌 채 둔다', () => {
@@ -603,5 +606,414 @@ describe('여러 축 라벨 겹침 (chart.core.drawPlotPass)', () => {
     expect(byLabel(left, '0').positions.box.bottom).toBe(318);
     expect(chart.plotLabelHitRegions).toHaveLength(2);
     expect(left._plotLabelSink).toBeNull();
+  });
+});
+
+describe('좁은 plotBand 경계 라벨 합치기 (C)', () => {
+  const boxesOverlap = (a, b) =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const labelsOf = (scale) => scale.calls.map((c) => c.label);
+  const inArea = (box) =>
+    box.left >= BOUNDS.minX &&
+    box.right <= BOUNDS.maxX &&
+    box.top >= BOUNDS.minY &&
+    box.bottom <= BOUNDS.maxY;
+
+  describe('y축', () => {
+    it('from 이 축 최솟값인 좁은 밴드(0~5)는 합친 라벨 1개를 큰 값 경계 위(영역 안)에 둔다', () => {
+      const scale = makeScale({ plotBands: [{ from: 0, to: 5, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0~5']);
+      const { box, pointerEdge, unflipped } = byLabel(scale, 'Range 0~5').positions;
+      // to=5(y=305) 선 위 = 원래 큰 값 라벨 자리
+      expect(box.bottom).toBe(305 - 2);
+      expect(box.top).toBe(305 - 2 - BOX_H);
+      expect(pointerEdge).toBe('bottom');
+      expect(unflipped).toBeUndefined(); // 뒤집힌 것이 아니라 원래 자리
+      expect(inArea(box)).toBe(true);
+    });
+
+    it('두 라벨이 영역 안에 겹치지 않게 놓이는 밴드(0~6)는 두 라벨 그대로다', () => {
+      const scale = makeScale({ plotBands: [{ from: 0, to: 6, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0', 'Range 6']);
+      const fromBox = byLabel(scale, 'Range 0').positions.box;
+      const toBox = byLabel(scale, 'Range 6').positions.box;
+      expect(fromBox.bottom).toBe(318); // 선 위로 뒤집힌 채
+      expect(toBox.bottom).toBe(302 - 2);
+      expect(boxesOverlap(fromBox, toBox)).toBe(false);
+    });
+
+    it('넓은 밴드(20~60)는 두 라벨의 내용·배치가 바뀌지 않는다', () => {
+      const scale = makeScale({ plotBands: [{ from: 20, to: 60, label: LABEL }] });
+      scale.drawPlots();
+
+      const opts = scale.getNormalizedLabelOptions(GEOM.chartRect, LABEL, 20);
+      const rawFrom = scale.layoutInnerLabelBox(260, { ...opts, verticalAlign: 'bottom' }, BOUNDS);
+      const rawTo = scale.layoutInnerLabelBox(140, { ...opts, verticalAlign: 'top' }, BOUNDS);
+      expect(labelsOf(scale)).toEqual(['Range 20', 'Range 60']);
+      expect(byLabel(scale, 'Range 20').positions).toEqual(rawFrom);
+      expect(byLabel(scale, 'Range 60').positions).toEqual(rawTo);
+    });
+
+    it('축 끝에서 떨어진 좁은 밴드(50~51)는 두 라벨이 바깥쪽에 놓여 합치지 않는다', () => {
+      const scale = makeScale({ plotBands: [{ from: 50, to: 51, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 50', 'Range 51']);
+    });
+
+    it('to 가 축 최댓값인 좁은 밴드(95~100)는 합친 라벨을 선 아래(안쪽)로 뒤집는다', () => {
+      const scale = makeScale({ plotBands: [{ from: 95, to: 100, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 95~100']);
+      const { box, pointerEdge, unflipped } = byLabel(scale, 'Range 95~100').positions;
+      // 원래 자리(to=100 선 위)는 plot 위로 나가므로 fitLabelInBounds 가 선 아래로 뒤집는다
+      expect(unflipped.box.bottom).toBe(20 - 2);
+      expect(box.top).toBe(20 + 2);
+      expect(box.bottom).toBe(20 + 2 + BOX_H);
+      expect(pointerEdge).toBe('top');
+      expect(inArea(box)).toBe(true);
+    });
+
+    it('to 가 축 최댓값이어도 넓은 밴드(80~100)는 두 라벨 그대로다', () => {
+      const scale = makeScale({ plotBands: [{ from: 80, to: 100, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 80', 'Range 100']);
+      expect(byLabel(scale, 'Range 100').positions.box.top).toBe(22);
+    });
+
+    it('from > to 로 준 밴드도 작은 값~큰 값 순서로 큰 값 경계에 둔다', () => {
+      const scale = makeScale({ plotBands: [{ from: 5, to: 0, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0~5']);
+      expect(byLabel(scale, 'Range 0~5').positions.box.bottom).toBe(305 - 2);
+    });
+
+    it('from 과 to 가 같은(두께 0) 밴드는 범위가 아니므로 값 하나만 표시한다', () => {
+      const scale = makeScale({ plotBands: [{ from: 0, to: 0, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0']);
+      expect(byLabel(scale, 'Range 0').positions.box.bottom).toBe(320 - 2);
+    });
+
+    it('영역이 라벨보다 작아 뒤집을 수 없으면 합치지 않고 원래 배치를 유지한다', () => {
+      const scale = makeScale();
+      const tiny = { minX: 50, maxX: 451.5, minY: 310, maxY: 320 }; // 높이 10 < 박스 16
+      scale.drawPlotBandLabel(320, 317, LABEL, tiny, GEOM.chartRect, 0, 1);
+
+      expect(labelsOf(scale)).toEqual(['Range 0', 'Range 1']);
+      expect(byLabel(scale, 'Range 0').positions.box.top).toBe(320 + 2);
+    });
+
+    it('position outside(우측 여백) 경계 라벨도 같은 규칙으로 합친다', () => {
+      const label = { ...LABEL, position: 'outside' };
+      const scale = makeScale({ plotBands: [{ from: 0, to: 5, label }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0~5']);
+      const { box, pointerEdge } = byLabel(scale, 'Range 0~5').positions;
+      expect(box.bottom).toBe(305); // to 선 위
+      expect(box.left).toBeGreaterThan(BOUNDS.maxX);
+      expect(pointerEdge).toBe('left');
+    });
+
+    it('showValue 가 아니면 밴드 중앙의 단일 라벨 그대로다', () => {
+      const label = { ...LABEL, showValue: false, verticalAlign: 'middle' };
+      const scale = makeScale({ plotBands: [{ from: 0, to: 5, label }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range']);
+    });
+
+    it('수집기 없이 drawPlotBandLabel 을 직접 불러도 합친 라벨을 그린다', () => {
+      const scale = makeScale();
+      scale.drawPlotBandLabel(320, 305, LABEL, BOUNDS, GEOM.chartRect, 0, 5);
+
+      expect(labelsOf(scale)).toEqual(['Range 0~5']);
+      expect(byLabel(scale, 'Range 0~5').positions.box.bottom).toBe(303);
+    });
+  });
+
+  describe('텍스트 (valueOnlyBelow · formatter)', () => {
+    const valueOnly = { responsive: { valueOnlyBelow: 600 } }; // chartWidth 500 < 600
+
+    it('valueOnlyBelow 구간에서는 "작은 값~큰 값" 만 표시한다', () => {
+      const label = { ...LABEL, ...valueOnly };
+      const scale = makeScale({ plotBands: [{ from: 0, to: 5, label }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['0~5']);
+    });
+
+    it('text 가 없으면 값 범위만 표시한다', () => {
+      const scale = makeScale({ plotBands: [{ from: 0, to: 5, label: { ...LABEL, text: null } }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['0~5']);
+    });
+
+    it('valueFormatter 를 각 값에 따로 적용한다', () => {
+      const seen = [];
+      const label = {
+        ...LABEL,
+        valueFormatter: (v) => {
+          seen.push(v);
+          return `${v}%`;
+        },
+      };
+      const scale = makeScale({ plotBands: [{ from: 0, to: 5, label }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0%~5%']);
+      expect(seen).toEqual(expect.arrayContaining([0, 5]));
+      expect(seen.every((v) => typeof v === 'number')).toBe(true); // 배열이 넘어가지 않는다
+    });
+
+    it('valueFormatter 가 없으면 축 formatter 를, null 을 반환하면 축 formatter 로 폴백한다', () => {
+      const axisFormat = (v) => `${v}ms`;
+      const plain = makeScale({ plotBands: [{ from: 0, to: 5, label: LABEL }] });
+      plain.getLabelFormat = axisFormat;
+      plain.drawPlots();
+      expect(labelsOf(plain)).toEqual(['Range 0ms~5ms']);
+
+      const label = { ...LABEL, valueFormatter: () => null };
+      const fallback = makeScale({ plotBands: [{ from: 0, to: 5, label }] });
+      fallback.getLabelFormat = axisFormat;
+      fallback.drawPlots();
+      expect(labelsOf(fallback)).toEqual(['Range 0ms~5ms']);
+    });
+
+    it('valueOnlyBelow + valueFormatter 조합', () => {
+      const label = { ...LABEL, ...valueOnly, valueFormatter: (v) => `${v}%` };
+      const scale = makeScale({ plotBands: [{ from: 95, to: 100, label }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['95%~100%']);
+      expect(byLabel(scale, '95%~100%').positions.box.top).toBe(22);
+    });
+  });
+
+  describe('hideClampedValue 조합', () => {
+    const hide = { ...LABEL, hideClampedValue: true };
+
+    it('true 이고 from 이 축 밖이라 숨겨지면 라벨이 하나라 합치지 않는다', () => {
+      const scale = makeScale({ plotBands: [{ from: -10, to: 5, label: hide }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 5']);
+      expect(byLabel(scale, 'Range 5').positions.box.bottom).toBe(305 - 2); // 원래 자리
+    });
+
+    it('true 이고 to 가 축 밖이라 숨겨지면 라벨이 하나라 합치지 않는다', () => {
+      const scale = makeScale({ plotBands: [{ from: 95, to: 200, label: hide }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 95']);
+      expect(byLabel(scale, 'Range 95').positions.box.top).toBe(35 + 2);
+    });
+
+    it('true 여도 값이 축 끝과 같으면 잘린 것이 아니므로 합친다', () => {
+      const scale = makeScale({ plotBands: [{ from: 0, to: 5, label: hide }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0~5']);
+    });
+
+    it('false(기본)면 축 밖 from 은 잘린 값(축 최솟값)으로 합친다', () => {
+      const scale = makeScale({ plotBands: [{ from: -10, to: 5, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0~5']);
+    });
+  });
+
+  describe('다른 plot 라벨과의 겹침 — 기존 규칙 유지', () => {
+    it('반대편 경계가 아닌 다른 plotLine 라벨과 겹쳐 뒤집기가 취소된 밴드는 합치지 않는다', () => {
+      const scale = makeScale({
+        plotBands: [{ from: 0, to: 50, label: { ...LABEL, text: 'Band' } }],
+        plotLines: [{ value: 1, label: { ...LABEL, text: 'Line', verticalAlign: 'top' } }],
+      });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Band 0', 'Band 50', 'Line 1']);
+      expect(byLabel(scale, 'Band 0').positions.box.top).toBe(320 + 2); // 원래대로 선 아래
+    });
+
+    it('뒤집힌 plotLine 라벨이 합친 라벨과 겹치면 plotLine 라벨의 뒤집기를 취소한다', () => {
+      const scale = makeScale({
+        plotBands: [{ from: 0, to: 5, label: LABEL }],
+        plotLines: [{ value: 0, label: { ...LABEL, text: 'Line', verticalAlign: 'bottom' } }],
+      });
+      scale.drawPlots();
+
+      const merged = byLabel(scale, 'Range 0~5').positions.box;
+      const line = byLabel(scale, 'Line 0').positions.box;
+      expect(merged.bottom).toBe(303); // 합친 라벨은 원래 자리라 움직이지 않는다
+      expect(line.top).toBe(320 + 2); // 뒤집으면 [302, 318] 로 합친 라벨과 겹친다
+      expect(boxesOverlap(merged, line)).toBe(false);
+    });
+
+    it('뒤집힌 합친 라벨이 다른 plotLine 라벨과 겹치면 합친 라벨의 뒤집기를 취소한다', () => {
+      const scale = makeScale({
+        plotBands: [{ from: 95, to: 100, label: LABEL }],
+        plotLines: [{ value: 96, label: { ...LABEL, text: 'Line', verticalAlign: 'bottom' } }],
+      });
+      scale.drawPlots();
+
+      const merged = byLabel(scale, 'Range 95~100').positions.box;
+      const line = byLabel(scale, 'Line 96').positions.box;
+      expect(line.top).toBe(32 + 2); // plotLine 라벨은 원래 자리
+      expect(merged.bottom).toBe(20 - 2); // 뒤집으면 [22, 38] 로 plotLine 라벨과 겹친다
+      expect(boxesOverlap(merged, line)).toBe(false);
+    });
+
+    it('다른 plot 라벨과 떨어져 있으면 합친 라벨은 영역 안에 그대로 둔다', () => {
+      const scale = makeScale({
+        plotBands: [{ from: 95, to: 100, label: LABEL }],
+        plotLines: [{ value: 50, label: { ...LABEL, text: 'Line' } }],
+      });
+      scale.drawPlots();
+
+      expect(byLabel(scale, 'Range 95~100').positions.box.top).toBe(22);
+    });
+
+    it('여러 축(chart.core.drawPlotPass): 합친 라벨도 다른 축 라벨과 함께 판정한다', () => {
+      const left = makeScale({ plotBands: [{ from: 0, to: 5, label: LABEL }] });
+      const right = makeScale({
+        plotLines: [{ value: 0, label: { ...LABEL, text: 'R', verticalAlign: 'bottom' } }],
+      });
+      const chart = { axesX: [], axesY: [left, right], getPlotLayer: () => ({}) };
+      EvChart.prototype.drawPlotPass.call(chart, makeCtx(), 'above');
+
+      expect(labelsOf(left)).toEqual(['Range 0~5']);
+      expect(byLabel(left, 'Range 0~5').positions.box.bottom).toBe(303);
+      expect(byLabel(right, 'R 0').positions.box.top).toBe(320 + 2);
+    });
+  });
+
+  describe('hover hit 영역 (plotLabelHitRegions)', () => {
+    const hover = { responsive: { valueOnlyBelow: 600 }, showTextOnHover: { use: true } };
+
+    it('합친 라벨 박스 하나를 기준으로 하고, 전체 텍스트는 합친 텍스트다', () => {
+      const scale = makeScale({ plotBands: [{ from: 0, to: 5, label: { ...LABEL, ...hover } }] });
+      scale.drawPlots();
+
+      const { box } = byLabel(scale, '0~5').positions;
+      expect(scale.plotLabelHitRegions).toHaveLength(1);
+      expect(scale.plotLabelHitRegions[0]).toEqual(
+        expect.objectContaining({
+          x: box.left,
+          y: box.top,
+          width: box.right - box.left,
+          height: BOX_H,
+          text: 'Range 0~5',
+        }),
+      );
+      expect(box.bottom).toBeLessThanOrEqual(BOUNDS.maxY);
+    });
+
+    it('뒤집힌 합친 라벨은 뒤집힌 박스 기준이다', () => {
+      const scale = makeScale({ plotBands: [{ from: 95, to: 100, label: { ...LABEL, ...hover } }] });
+      scale.drawPlots();
+
+      expect(scale.plotLabelHitRegions).toHaveLength(1);
+      expect(scale.plotLabelHitRegions[0]).toEqual(
+        expect.objectContaining({ y: 22, height: BOX_H, text: 'Range 95~100' }),
+      );
+    });
+
+    it('합치지 않은 넓은 밴드는 경계마다 원본 텍스트 그대로다', () => {
+      const scale = makeScale({ plotBands: [{ from: 0, to: 50, label: { ...LABEL, ...hover } }] });
+      scale.drawPlots();
+
+      expect(scale.plotLabelHitRegions.map((r) => r.text)).toEqual(['Range', 'Range']);
+    });
+
+    it('text 가 없으면 보완할 내용이 없어 hit 영역을 만들지 않는다', () => {
+      const label = { ...LABEL, ...hover, text: null };
+      const scale = makeScale({ plotBands: [{ from: 0, to: 5, label }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['0~5']);
+      expect(scale.plotLabelHitRegions).toHaveLength(0);
+    });
+  });
+
+  describe('x축 (세로 밴드, plot 상단 · textAlign)', () => {
+    it('from 이 축 최솟값인 좁은 밴드(0~1)는 합친 라벨을 큰 값 경계 선 오른쪽에 둔다', () => {
+      const scale = makeScale({ type: 'x', plotBands: [{ from: 0, to: 1, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0~1']);
+      const { box, pointerTipX, unflipped } = byLabel(scale, 'Range 0~1').positions;
+      expect(box.left).toBe(54); // to=1(x=54) 선 오른쪽
+      expect(box.right).toBe(54 + 9 * 6 + 8);
+      expect(pointerTipX).toBe(54);
+      expect(unflipped).toBeUndefined();
+      expect(box.left).toBeGreaterThanOrEqual(BOUNDS.minX);
+      expect(box.right).toBeLessThanOrEqual(BOUNDS.maxX);
+    });
+
+    it('to 가 축 최댓값인 좁은 밴드(99~100)는 합친 라벨을 선 왼쪽(안쪽)으로 뒤집는다', () => {
+      const scale = makeScale({ type: 'x', plotBands: [{ from: 99, to: 100, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 99~100']);
+      const { box, pointerTipX, unflipped } = byLabel(scale, 'Range 99~100').positions;
+      expect(unflipped.box.left).toBe(450); // 원래 자리(선 오른쪽)는 plot 밖
+      expect(box.right).toBe(450);
+      expect(box.left).toBe(450 - (12 * 6 + 8));
+      expect(pointerTipX).toBe(450);
+    });
+
+    it('넓은 밴드(0~50)는 두 라벨 그대로다', () => {
+      const scale = makeScale({ type: 'x', plotBands: [{ from: 0, to: 50, label: LABEL }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0', 'Range 50']);
+    });
+
+    it('TimeScale 도 같은 규칙으로 합친다', () => {
+      const scale = makeScale({
+        Proto: TimeScale,
+        type: 'x',
+        plotBands: [{ from: 0, to: 1, label: LABEL }],
+      });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0~1']);
+      expect(byLabel(scale, 'Range 0~1').positions.box.left).toBe(54);
+    });
+
+    it('StepScale(index 밴드)도 같은 규칙으로 합친다', () => {
+      // labels 50개 → labelGap 8, band 0~1 = x 50~58
+      const scale = makeScale({
+        Proto: StepScale,
+        type: 'x',
+        plotBands: [{ from: 0, to: 1, label: LABEL }],
+      });
+      Object.assign(scale, {
+        labels: Array.from({ length: 50 }, (_, i) => `l${i}`),
+        labelStyle: { show: true },
+        _plotGeom: {
+          aPos: GEOM.aPos,
+          startPoint: GEOM.aPos.x1,
+          endPoint: GEOM.aPos.x2,
+          chartRect: GEOM.chartRect,
+          aliasPixel: 0.5,
+        },
+      });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0~1']);
+      expect(byLabel(scale, 'Range 0~1').positions.box.left).toBe(58);
+    });
   });
 });
