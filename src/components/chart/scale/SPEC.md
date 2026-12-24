@@ -49,7 +49,8 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   반응형 3단계(`responsive.hideBelow` 미만이면 숨김 → `valueOnlyBelow` 미만이면 value 만 표시),
   `showValue`(text 와 value 합성; value 포맷은 `valueFormatter`(`(value) => string`) 가 있으면
   그 결과, 없으면 축 formatter. plotBand 는 from/to 양끝에 각각 자동
-  바깥 배치, `hideClampedValue` 면 clamped 끝의 값 라벨만 생략),
+  바깥 배치, `hideClampedValue` 면 clamped 끝의 값 라벨만 생략, 양끝 라벨을 영역 안에 따로
+  둘 수 없으면 한 라벨로 합침 — 아래 「plotBand 경계 라벨 합치기」),
   `position`(`outside`=plot 밖 우측 여백 / `innerStart` / `innerEnd`),
   X축 라벨은 position/verticalAlign 무시하고 항상 plot 상단(`computeTopLabelBox`),
   말풍선 꼬리(`pointer.show`, 높이 4·밑변 절반 4 고정, maxTip 과 동일 크기),
@@ -60,10 +61,23 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   `verticalAlign` top↔bottom(minY/maxY 판정), X축 세로선(상단 `computeTopLabelBox`·inner)은
   `textAlign` left↔right(minX/maxX 판정). 꼬리 방향·hover hit 영역은 뒤집힌 박스를 따른다.
   뒤집어도 밖이면(영역이 라벨보다 작음) 원래 배치 유지, middle/center 는 대상 아님.
-  뒤집힌 라벨이 같은 축의 다른 plot 라벨(같은 밴드의 반대편 경계, 다른 plotLine·plotBand)과
+  뒤집힌 라벨이 같은 축의 다른 plot 라벨(다른 plotLine·plotBand, 합친 라벨 포함)과
   겹치면 뒤집기를 취소한다(`resolvePlotLabelOverlaps`, 뒤집기는 새 겹침을 만들지 않을 때만 유지).
+  같은 밴드의 반대편 경계 라벨과 겹치는 경우는 취소하지 않고 한 라벨로 합친다(아래).
   판정 영역은 `bounds.fitArea` 가 있으면 그것을 쓴다(StepScale 은 경계 좌표 기준인 aPos).
   배치 계산 자체는 `layoutTopLabelBox`/`layoutInnerLabelBox`(판정 없음).
+- **plotBand 경계 라벨 합치기** (`drawPlotBandLabel`): `showValue` 밴드의 두 경계 라벨을 plot
+  영역 안에 서로 겹치지 않게 둘 수 없으면 — 영역 보정으로 뒤집힌 라벨이 같은 밴드의 반대편
+  경계 라벨과 겹치면(`isBandLabelPairCramped`) — 두 라벨 대신 한 라벨을 그린다. 우선순위는
+  「영역 안 > 라벨끼리 겹치지 않음 > 경계 값을 따로 표시」.
+  텍스트는 `{text} {작은 값}~{큰 값}`(각 값에 `valueFormatter`/축 formatter 를 따로 적용,
+  value-only 면 `{작은 값}~{큰 값}`, 두 값이 같으면 값 하나). 위치는 큰 값 경계의 바깥쪽
+  (Y축 위·X축 오른쪽 = 원래 큰 값 라벨 자리)이고, 영역 밖이면 `fitLabelInBounds` 로 뒤집는다.
+  판정은 밴드 단위로 다른 plot 과의 겹침 판정보다 먼저 하고, 합친 라벨은 일반 라벨과 똑같이
+  `resolvePlotLabelOverlaps` 대상이 된다. `hideClampedValue` 로 한쪽이 생략됐거나, 영역이
+  라벨보다 작아 뒤집지 못한 경우는 합치지 않는다. hover hit 영역은 합친 박스 하나이고
+  `showTextOnHover` 텍스트는 합친 전체 텍스트(`{text} {작은 값}~{큰 값}`)다.
+  Linear/Logarithmic/Time/TimeCategory/Step, X·Y 축 공통.
 
 ### LinearScale (scale.linear.js)
 
@@ -272,7 +286,12 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   축 formatter 로 폴백하고, 숫자 반환은 문자열로 변환해 그대로 쓴다.
 - plot 라벨은 선 기준 정렬(top/bottom, left/right)로 plot 영역을 벗어나면 반대쪽으로 뒤집힌다
   — 축과 겹치지 않는 라벨의 위치는 바뀌지 않는다. 옵션 없이 항상 동작한다. 단 뒤집으면 같은 축의
-  다른 plot 라벨과 겹치는 경우는 뒤집지 않는다.
+  다른 plot(다른 plotLine·plotBand) 라벨과 겹치는 경우는 뒤집지 않는다.
+- `showValue` plotBand 의 뒤집힌 경계 라벨이 같은 밴드의 반대편 경계 라벨과 겹치면(예: 축
+  0~100 의 `from: 0, to: 5`) 두 라벨 대신 `{text} {작은 값}~{큰 값}` 라벨 하나를 큰 값 경계
+  자리에 그리고, 그 자리가 영역 밖이면(`to` 가 축 최댓값) 안쪽으로 뒤집는다. 두 라벨이 영역
+  안에 따로 놓이는 밴드, plotLine 라벨, 다른 plot 라벨과의 겹침 규칙은 바뀌지 않는다
+  (`scale.plotLabel.spec.js`).
 - plotBand `label.hideClampedValue`(기본 false): true 면 사용자 from/to 가 축 범위 밖이라
   축 끝으로 잘린 경계의 값 라벨만 그리지 않는다(반대쪽 라벨·채우기·테두리 유지). 값이 축 끝과
   정확히 같거나 미지정이면 잘린 것이 아니므로 표시한다. false 는 잘린 값(축 끝 값)을 표시한다.

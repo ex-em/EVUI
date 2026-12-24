@@ -413,16 +413,28 @@ export default {
       plot: computed(() => ({ aboveSeries: zOrder.aboveSeries, layer: plotLayer.value })),
     });
 
-    // 초기 예시 plot 2개
+    // 초기 예시 plot 3개
     addPlot();
     draft.kind = 'band';
     draft.label.text = '';
     draft.label.position = 'innerEnd';
     addPlot();
+    // y축 최솟값(-100)에 붙은 좁은 밴드. 두 경계 값 라벨을 plot 안에 겹치지 않게 둘 수 없어
+    // "작은 값~큰 값" 라벨 하나로 합쳐진다. to 를 키워 밴드를 넓히면 두 라벨로 나뉜다.
+    draft.from = -100;
+    draft.to = -90;
+    draft.bandColor = 'rgba(229, 57, 53, 0.25)';
+    draft.borderColor = '#E53935';
+    draft.label.text = '주의';
+    draft.label.position = 'innerStart';
+    addPlot();
     // 폼을 line 기본으로 되돌림
     draft.kind = 'line';
+    draft.from = 0;
+    draft.to = 120;
+    draft.bandColor = 'rgba(250, 222, 76, 0.4)';
+    draft.borderColor = '#FFA500';
     draft.label.text = '경고';
-    draft.label.position = 'innerStart';
 
     return {
       chartData,
