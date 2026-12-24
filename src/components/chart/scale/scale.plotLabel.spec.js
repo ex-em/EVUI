@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import Scale from './scale';
+import LinearScale from './scale.linear';
+import LogarithmicScale from './scale.logarithmic';
 import TimeScale from './scale.time';
+import TimeCategoryScale from './scale.time.category';
 import StepScale from './scale.step';
 import EvChart from '../chart.core';
 
@@ -1014,6 +1017,182 @@ describe('좁은 plotBand 경계 라벨 합치기 (C)', () => {
 
       expect(labelsOf(scale)).toEqual(['Range 0~1']);
       expect(byLabel(scale, 'Range 0~1').positions.box.left).toBe(58);
+    });
+  });
+
+  describe('스케일별 실제 클래스', () => {
+    // 공통 Scale.drawPlots 를 쓰는 하위 클래스도 같은 결과인지(오버라이드로 갈리지 않는지) 확인한다
+    const CLASSES = [
+      ['LinearScale', LinearScale],
+      ['LogarithmicScale', LogarithmicScale],
+      ['TimeCategoryScale', TimeCategoryScale],
+      ['TimeScale', TimeScale],
+    ];
+
+    it.each(CLASSES)('%s y축: 양 끝의 좁은 밴드를 합쳐 영역 안에 둔다', (_, Proto) => {
+      const low = makeScale({ Proto, plotBands: [{ from: 0, to: 5, label: LABEL }] });
+      low.drawPlots();
+      expect(labelsOf(low)).toEqual(['Range 0~5']);
+      expect(byLabel(low, 'Range 0~5').positions.box.bottom).toBe(303);
+
+      const high = makeScale({ Proto, plotBands: [{ from: 95, to: 100, label: LABEL }] });
+      high.drawPlots();
+      expect(labelsOf(high)).toEqual(['Range 95~100']);
+      expect(byLabel(high, 'Range 95~100').positions.box.top).toBe(22);
+    });
+
+    it.each(CLASSES)('%s x축: 양 끝의 좁은 밴드를 합쳐 영역 안에 둔다', (_, Proto) => {
+      const low = makeScale({ Proto, type: 'x', plotBands: [{ from: 0, to: 1, label: LABEL }] });
+      low.drawPlots();
+      expect(labelsOf(low)).toEqual(['Range 0~1']);
+      expect(byLabel(low, 'Range 0~1').positions.box.left).toBe(54);
+
+      const high = makeScale({
+        Proto,
+        type: 'x',
+        plotBands: [{ from: 99, to: 100, label: LABEL }],
+      });
+      high.drawPlots();
+      expect(labelsOf(high)).toEqual(['Range 99~100']);
+      expect(byLabel(high, 'Range 99~100').positions.box.right).toBe(450);
+    });
+  });
+
+  describe('StepScale (index 밴드, labels 50개)', () => {
+    const makeStep = (type, band, aPos = GEOM.aPos) => {
+      const scale = makeScale({
+        Proto: StepScale,
+        type,
+        plotBands: [{ ...band, label: LABEL }],
+      });
+      Object.assign(scale, {
+        labels: Array.from({ length: 50 }, (_, i) => `l${i}`),
+        labelStyle: { show: true },
+        _plotGeom: {
+          aPos,
+          startPoint: type === 'x' ? aPos.x1 : aPos.y2,
+          endPoint: type === 'x' ? aPos.x2 : aPos.y1,
+          chartRect: GEOM.chartRect,
+          aliasPixel: 0.5,
+        },
+      });
+      scale.drawPlots();
+      return scale;
+    };
+
+    it('y축: 아래 끝(0~1)은 큰 값 경계 위에, 위 끝(49~50)은 안쪽으로 뒤집어 둔다', () => {
+      // labelGap -6 → index 1 = y 314, index 50 = y 20
+      const low = makeStep('y', { from: 0, to: 1 });
+      expect(labelsOf(low)).toEqual(['Range 0~1']);
+      expect(byLabel(low, 'Range 0~1').positions.box.bottom).toBe(314 - 2);
+
+      const high = makeStep('y', { from: 49, to: 50 });
+      expect(labelsOf(high)).toEqual(['Range 49~50']);
+      expect(byLabel(high, 'Range 49~50').positions.box.top).toBe(20 + 2);
+      expect(byLabel(high, 'Range 49~50').positions.unflipped).toBeDefined();
+    });
+
+    it('x축: 경계 좌표가 소수점이라 반올림돼도(503.5 → 504) 합친 라벨이 영역 안에 놓인다', () => {
+      const aPos = { x1: 50.4, x2: 503.5, y1: 20, y2: 320 };
+      // labelGap 9.062 → index 1 = round(59.462) = 59, index 50 = round(503.5) = 504
+      const low = makeStep('x', { from: 0, to: 1 }, aPos);
+      expect(labelsOf(low)).toEqual(['Range 0~1']);
+      expect(byLabel(low, 'Range 0~1').positions.box.left).toBe(59);
+
+      const high = makeStep('x', { from: 49, to: 50 }, aPos);
+      expect(labelsOf(high)).toEqual(['Range 49~50']);
+      expect(byLabel(high, 'Range 49~50').positions.box.right).toBe(504);
+    });
+
+    it('y축: 경계 좌표가 소수점이라 반올림돼도 합친 라벨이 영역 안에 놓인다', () => {
+      const aPos = { x1: 50, x2: 450, y1: 20.5, y2: 319.5 };
+      // index 1 = round(313.52) = 314, index 50 = round(20.5) = 21
+      const low = makeStep('y', { from: 0, to: 1 }, aPos);
+      expect(labelsOf(low)).toEqual(['Range 0~1']);
+      expect(byLabel(low, 'Range 0~1').positions.box.bottom).toBe(314 - 2);
+
+      const high = makeStep('y', { from: 49, to: 50 }, aPos);
+      expect(labelsOf(high)).toEqual(['Range 49~50']);
+      expect(byLabel(high, 'Range 49~50').positions.box.top).toBe(21 + 2);
+    });
+  });
+
+  describe('경계 케이스', () => {
+    it('y축 좌표가 소수점(aPos .5)이어도 합치는 기준과 배치가 같다', () => {
+      // y(v) = floor(319.5 - 3v): 0 → 319, 5 → 304, 6 → 301, 100 → 19
+      const geom = { ...GEOM, aPos: { x1: 50.5, x2: 450.5, y1: 20.5, y2: 319.5 } };
+      const run = (band) => {
+        const scale = makeScale({ plotBands: [{ ...band, label: LABEL }] });
+        scale._plotGeom = geom;
+        scale.drawPlots();
+        return scale;
+      };
+
+      const low = run({ from: 0, to: 5 });
+      expect(labelsOf(low)).toEqual(['Range 0~5']);
+      expect(byLabel(low, 'Range 0~5').positions.box.bottom).toBe(304 - 2);
+
+      const high = run({ from: 95, to: 100 });
+      expect(labelsOf(high)).toEqual(['Range 95~100']);
+      expect(byLabel(high, 'Range 95~100').positions.box.top).toBe(19 + 2);
+
+      // 한 칸 넓은 밴드는 두 라벨이 겹치지 않아 그대로다
+      expect(labelsOf(run({ from: 0, to: 6 }))).toEqual(['Range 0', 'Range 6']);
+    });
+
+    it('축 끝과 같지 않아도 라벨이 영역을 벗어나는 좁은 밴드(1~3, 97~99)는 합친다', () => {
+      const low = makeScale({ plotBands: [{ from: 1, to: 3, label: LABEL }] });
+      low.drawPlots();
+      // from=1(y=317) 라벨이 선 아래로 3px 넘쳐 뒤집히고, to=3(y=311) 라벨과 겹친다
+      expect(labelsOf(low)).toEqual(['Range 1~3']);
+      expect(byLabel(low, 'Range 1~3').positions.box.bottom).toBe(311 - 2);
+
+      const high = makeScale({ plotBands: [{ from: 97, to: 99, label: LABEL }] });
+      high.drawPlots();
+      expect(labelsOf(high)).toEqual(['Range 97~99']);
+      expect(byLabel(high, 'Range 97~99').positions.box.top).toBe(23 + 2);
+    });
+
+    it('맞닿은 좁은 밴드 두 개(0~5, 5~10)는 밴드마다 따로 합친다(다른 밴드와의 겹침은 기존 규칙)', () => {
+      const scale = makeScale({
+        plotBands: [
+          { from: 0, to: 5, label: { ...LABEL, text: 'A' } },
+          { from: 5, to: 10, label: { ...LABEL, text: 'B' } },
+        ],
+      });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['A 0~5', 'B 5~10']);
+      // 둘 다 뒤집히지 않은 원래 자리라 서로 겹쳐도 옮기지 않는다(합치기 전의 큰 값 라벨과 같은 자리)
+      expect(byLabel(scale, 'A 0~5').positions.box.bottom).toBe(305 - 2);
+      expect(byLabel(scale, 'B 5~10').positions.box.bottom).toBe(290 - 2);
+      expect(byLabel(scale, 'A 0~5').positions.unflipped).toBeUndefined();
+      expect(byLabel(scale, 'B 5~10').positions.unflipped).toBeUndefined();
+    });
+
+    it('x축 plot 이 합친 라벨보다 좁아 어느 쪽에도 들어가지 않으면 원래 자리(큰 값 경계 오른쪽)에 둔다', () => {
+      // plot x 50~110(폭 60), 합친 라벨 폭 62
+      const scale = makeScale({ type: 'x', plotBands: [{ from: 0, to: 5, label: LABEL }] });
+      scale._plotGeom = {
+        ...GEOM,
+        aPos: { x1: 50, x2: 110, y1: 20, y2: 320 },
+        labelOffset: { left: 50, right: 390, top: 20, bottom: 80 },
+      };
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0~5']);
+      const { box, unflipped } = byLabel(scale, 'Range 0~5').positions;
+      expect(box.left).toBe(53);
+      expect(unflipped).toBeUndefined();
+    });
+
+    it('maxWidth 를 지정하면 합친 라벨의 박스 폭도 maxWidth 를 따른다(텍스트가 길어도 넓히지 않는다)', () => {
+      const label = { ...LABEL, maxWidth: 50 };
+      const scale = makeScale({ plotBands: [{ from: 0, to: 5, label }] });
+      scale.drawPlots();
+
+      const { box } = byLabel(scale, 'Range 0~5').positions;
+      expect(box.right - box.left).toBe(50 + 8); // maxWidth + 좌우 padding. 텍스트 폭은 54
     });
   });
 });
