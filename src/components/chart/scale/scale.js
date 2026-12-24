@@ -16,6 +16,8 @@ const PLOT_LABEL_FLIP = {
   textAlign: { left: 'right', right: 'left' },
 };
 const PLOT_LABEL_BOUNDS_EPS = 1e-6;
+// plotBand 두 경계 값을 한 라벨로 합칠 때 값 사이 구분자("작은 값~큰 값")
+const PLOT_BAND_RANGE_SEPARATOR = '~';
 
 /**
  * 두 라벨 박스가 겹치는지(맞닿기만 한 경우는 겹침 아님).
@@ -29,6 +31,20 @@ const isLabelBoxOverlap = (a, b) =>
   b.left < a.right - PLOT_LABEL_BOUNDS_EPS &&
   a.top < b.bottom - PLOT_LABEL_BOUNDS_EPS &&
   b.top < a.bottom - PLOT_LABEL_BOUNDS_EPS;
+
+/**
+ * 같은 plotBand 의 두 경계 라벨을 plot 영역 안에 서로 겹치지 않게 둘 수 없는지.
+ * 영역 보정으로 뒤집힌 라벨이 반대편 경계 라벨과 겹치는 경우다. 둘 다 원래 배치면 대상이 아니다.
+ * @param {{ positions: object }|null} a  한쪽 경계 라벨
+ * @param {{ positions: object }|null} b  반대쪽 경계 라벨
+ *
+ * @returns {boolean}
+ */
+const isBandLabelPairCramped = (a, b) =>
+  !!a?.positions?.box &&
+  !!b?.positions?.box &&
+  !!(a.positions.unflipped || b.positions.unflipped) &&
+  isLabelBoxOverlap(a.positions.box, b.positions.box);
 
 /**
  * 라벨 박스가 key 방향으로 plot 영역 안에 있는지.
@@ -945,10 +961,34 @@ class Scale {
   }
 
   /**
+   * plot 라벨에 표시할 값 1개를 포맷한다(라벨 valueFormatter 우선, 없으면 축 formatter).
+   * valueFormatter 계약은 (value) => string. 단, return 누락 등으로 null/undefined 를 반환하면
+   * 리터럴 "null"/"undefined" 가 라벨에 그려지므로 축 formatter 로 폴백한다.
+   * (number 등 그 외 반환값은 String() 으로 변환해 계산 결과를 살린다 — 축 formatter 폴백 아님)
+   * @param {object} labelOpt  기본값이 병합된 라벨 옵션
+   * @param {number} value     표시할 값
+   *
+   * @returns {string} 표시할 값이 없으면 ''
+   */
+  formatPlotLabelValue(labelOpt, value) {
+    if (Util.isNullOrUndefined(value) || !Number.isFinite(+value)) {
+      return '';
+    }
+
+    if (typeof labelOpt.valueFormatter === 'function') {
+      const custom = labelOpt.valueFormatter(value);
+      return custom == null ? String(this.getLabelFormat(value)) : String(custom);
+    }
+
+    return String(this.getLabelFormat(value));
+  }
+
+  /**
    * get normalized options for plot label
    * @param {object} chartRect     chartRect
    * @param {object} labelOpt      plotLine label Options
-   * @param {number} [value]       표시할 임계값(축 formatter 적용). null 이면 value 미표기
+   * @param {number|number[]} [value]  표시할 임계값(축 formatter 적용). null 이면 value 미표기.
+   *                               [작은 값, 큰 값] 이면 plotBand 두 경계를 합친 "작은 값~큰 값"
    *
    * @returns {object}
    */
@@ -969,23 +1009,22 @@ class Scale {
 
     // 텍스트 결정 (alias=text, value=라벨 valueFormatter 우선, 없으면 축 formatter)
     const aliasText = merged.text != null ? String(merged.text) : '';
-    const hasValue = !Util.isNullOrUndefined(value) && Number.isFinite(+value);
-    // valueFormatter 계약은 (value) => string. 단, return 누락 등으로 null/undefined 를 반환하면
-    // 리터럴 "null"/"undefined" 가 라벨에 그려지므로 축 formatter 로 폴백한다.
-    // (number 등 그 외 반환값은 String() 으로 변환해 계산 결과를 살린다 — 축 formatter 폴백 아님)
+    // 값 범위([작은 값, 큰 값])는 각 값을 따로 포맷해 구분자로 잇는다
+    const isRange = Array.isArray(value);
     let formattedValue = '';
-    if (merged.showValue && hasValue) {
-      if (typeof merged.valueFormatter === 'function') {
-        const custom = merged.valueFormatter(value);
-        formattedValue = custom == null ? String(this.getLabelFormat(value)) : String(custom);
-      } else {
-        formattedValue = String(this.getLabelFormat(value));
-      }
+    if (merged.showValue) {
+      formattedValue = isRange
+        ? value
+          .map((v) => this.formatPlotLabelValue(merged, v))
+          .filter((t) => t)
+          .join(PLOT_BAND_RANGE_SEPARATOR)
+        : this.formatPlotLabelValue(merged, value);
     }
+    const fullLabel = [aliasText, formattedValue].filter((t) => t).join(' ');
 
     let label;
     if (merged.showValue) {
-      label = valueOnly ? formattedValue : [aliasText, formattedValue].filter((t) => t).join(' ');
+      label = valueOnly ? formattedValue : fullLabel;
     } else {
       label = aliasText;
     }
@@ -1041,7 +1080,8 @@ class Scale {
       borderRadius: Math.max(0, merged.borderRadius ?? 0),
       hidden,
       valueOnly,
-      hoverText: aliasText, // value-only hover tooltip 에 표시할 원본 텍스트
+      // value-only hover tooltip 에 표시할 원본 텍스트. 합친 라벨은 값 범위까지 넣은 전체 텍스트
+      hoverText: isRange && aliasText ? fullLabel : aliasText,
     };
   }
 
@@ -1647,7 +1687,7 @@ class Scale {
    * @param {object} labelOpt  라벨 옵션
    * @param {object} bounds    { minX, maxX, minY, maxY }
    * @param {object} chartRect chartRect
-   * @param {number} [value]   표시할 값(축 formatter 적용)
+   * @param {number|number[]} [value]  표시할 값(축 formatter 적용). [작은 값, 큰 값] 이면 값 범위
    *
    * @returns {{ opts: object, positions: object }|null} 그리지 않는 라벨이면 null
    */
@@ -1666,6 +1706,8 @@ class Scale {
 
   /**
    * plotBand 라벨 렌더. showValue 면 from·to 양 끝에 각각, 아니면 단일 라벨.
+   * 양 끝 라벨을 영역 안에 서로 겹치지 않게 둘 수 없으면(isBandLabelPairCramped) 큰 값 경계
+   * 자리에 "작은 값~큰 값" 라벨 하나만 그린다(우선순위: 영역 안 > 겹치지 않음 > 값을 따로 표시).
    * @param {number} fromPos    from edge 위치(px)
    * @param {number} toPos      to edge 위치(px)
    * @param {object} labelOpt   라벨 옵션
@@ -1696,31 +1738,25 @@ class Scale {
           ? { textAlign: fromLower ? 'right' : 'left' }
           : { verticalAlign: fromLower ? 'top' : 'bottom' };
       const hideClamped = !!labelOpt.hideClampedValue;
+      const prepare = (pos, override, value) =>
+        this.preparePlotLineLabel(pos, { ...labelOpt, ...override }, bounds, chartRect, value);
       const fromLabel =
-        hideClamped && clamped?.from
-          ? null
-          : this.preparePlotLineLabel(
-            fromPos,
-            { ...labelOpt, ...fromOverride },
-            bounds,
-            chartRect,
-            fromValue,
-          );
-      const toLabel =
-        hideClamped && clamped?.to
-          ? null
-          : this.preparePlotLineLabel(
-            toPos,
-            { ...labelOpt, ...toOverride },
-            bounds,
-            chartRect,
-            toValue,
-          );
-      if (!this._plotLabelCollector) {
-        this.resolvePlotLabelOverlaps([fromLabel, toLabel].filter(Boolean));
+        hideClamped && clamped?.from ? null : prepare(fromPos, fromOverride, fromValue);
+      const toLabel = hideClamped && clamped?.to ? null : prepare(toPos, toOverride, toValue);
+
+      // 뒤집힌 라벨이 반대편 경계와 겹치는 경우는 여기서 합치므로, 같은 밴드 안에서는 뒤집기를
+      // 되돌릴 일이 없다(다른 plot 라벨과의 겹침은 resolvePlotLabelOverlaps 가 판정).
+      let labels = [fromLabel, toLabel];
+      if (isBandLabelPairCramped(fromLabel, toLabel)) {
+        // 큰 값 경계의 바깥쪽(원래 큰 값 라벨 자리)에 두고, 영역 밖이면 같은 규칙으로 뒤집는다.
+        // 두 경계 값이 같으면(두께 0 밴드) 범위가 아니므로 값 하나만 표시한다.
+        const [lowValue, highValue] = fromLower ? [fromValue, toValue] : [toValue, fromValue];
+        const range = lowValue === highValue ? highValue : [lowValue, highValue];
+        labels = [
+          fromLower ? prepare(toPos, toOverride, range) : prepare(fromPos, fromOverride, range),
+        ];
       }
-      this.emitPlotLabel(fromLabel);
-      this.emitPlotLabel(toLabel);
+      labels.forEach((item) => this.emitPlotLabel(item));
       return;
     }
 
@@ -1733,8 +1769,10 @@ class Scale {
   }
 
   /**
-   * 영역 보정으로 뒤집힌 라벨이 다른 plot 라벨(같은 밴드의 반대편 경계, 다른 plotLine·plotBand)과
-   * 겹치면 뒤집기를 취소해 원래 배치로 되돌린다. 뒤집기는 새 겹침을 만들지 않을 때만 유지한다.
+   * 영역 보정으로 뒤집힌 라벨이 다른 plot 라벨(다른 plotLine·plotBand)과 겹치면 뒤집기를 취소해
+   * 원래 배치로 되돌린다. 뒤집기는 새 겹침을 만들지 않을 때만 유지한다.
+   * 같은 밴드의 반대편 경계와 겹치는 경우는 여기 오기 전에 한 라벨로 합쳐진다(drawPlotBandLabel).
+   * 합친 라벨도 다른 라벨과 같은 규칙으로 판정한다.
    * 되돌리면 다른 라벨의 판정이 바뀔 수 있어 더 바뀌지 않을 때까지 반복한다(되돌리기만 하므로
    * 최대 라벨 수만큼 돈다). 원래 배치끼리 겹치던 것은 기존 동작과 같아 건드리지 않는다.
    * @param {{ positions: object }[]} items  plot 라벨(opts, positions). 한 축 또는 여러 축
