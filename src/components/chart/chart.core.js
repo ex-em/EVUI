@@ -1395,6 +1395,7 @@ class EvChart {
    * - 'below': series 직전(drawStaticLayer). layer 가 'below' 인 요소만.
    * - 'above': series 위·maxTip 아래(drawForeground). layer 가 'above' 인 요소를 모든 축에서 그린 뒤
    *   라벨을 모아 맨 마지막에 그리고(band/line 이 다른 라벨을 덮지 않게) hover hit 영역을 취합한다.
+   *   라벨은 모든 축의 것을 모아 영역 보정(뒤집기)이 다른 라벨과 겹치지 않는지 함께 판정한다.
    * @param {CanvasRenderingContext2D} ctx  그릴 ctx (main=bufferCtx, worker=displayCtx)
    * @param {'below'|'above'} pass
    *
@@ -1417,7 +1418,20 @@ class EvChart {
       return;
     }
 
-    labelJobs.forEach((drawLabel) => drawLabel());
+    // 라벨은 모든 축에서 모아(sink) 뒤집힌 라벨이 다른 축의 라벨과도 겹치지 않는지 판정한 뒤 그린다.
+    const labels = [];
+    axes.forEach((axis) => {
+      axis._plotLabelSink = labels;
+    });
+    try {
+      labelJobs.forEach((drawLabel) => drawLabel());
+    } finally {
+      axes.forEach((axis) => {
+        axis._plotLabelSink = null;
+      });
+    }
+    labels[0]?.axis.resolvePlotLabelOverlaps(labels);
+    labels.forEach((item) => item.axis.drawPlotLabel(item.opts, item.positions));
 
     // value-only plot 라벨의 hover hit 영역 취합 (#6 showTextOnHover)
     this.plotLabelHitRegions = [];

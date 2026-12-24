@@ -827,6 +827,8 @@ class TimeScale extends Scale {
     }
 
     const plan = this.getPlotDrawPlan(opt);
+    // 라벨은 축 단위로 모아 겹침 판정 후 그린다(drawPlotLabelsTogether)
+    const labelDraws = [];
 
     const { aPos, axisMin, axisMax, aliasPixel, chartRect, labelOffset } = this._plotGeom;
     const xArea = chartRect.chartWidth - (labelOffset.left + labelOffset.right);
@@ -882,7 +884,7 @@ class TimeScale extends Scale {
         });
       }
 
-      this.runPlotLabel(plan, labelJobs, () => {
+      labelDraws.push(() => {
         this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, from, to, clamped);
       });
     });
@@ -920,10 +922,14 @@ class TimeScale extends Scale {
         }
       }
 
-      this.runPlotLabel(plan, labelJobs, () => {
+      labelDraws.push(() => {
         this.drawPlotLineLabel(dataPos, labelOpt, bounds, chartRect, value);
       });
     });
+
+    if (labelDraws.length) {
+      this.runPlotLabel(plan, labelJobs, () => this.drawPlotLabelsTogether(labelDraws));
+    }
 
     return labelJobs;
   }
