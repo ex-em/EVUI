@@ -18,6 +18,19 @@ const PLOT_LABEL_FLIP = {
 const PLOT_LABEL_BOUNDS_EPS = 1e-6;
 
 /**
+ * 두 라벨 박스가 겹치는지(맞닿기만 한 경우는 겹침 아님).
+ * @param {object} a  { left, top, right, bottom }
+ * @param {object} b  { left, top, right, bottom }
+ *
+ * @returns {boolean}
+ */
+const isLabelBoxOverlap = (a, b) =>
+  a.left < b.right - PLOT_LABEL_BOUNDS_EPS &&
+  b.left < a.right - PLOT_LABEL_BOUNDS_EPS &&
+  a.top < b.bottom - PLOT_LABEL_BOUNDS_EPS &&
+  b.top < a.bottom - PLOT_LABEL_BOUNDS_EPS;
+
+/**
  * 라벨 박스가 key 방향으로 plot 영역 안에 있는지.
  * @param {object} box     { left, top, right, bottom }
  * @param {object} bounds  { minX, maxX, minY, maxY }
@@ -1160,20 +1173,26 @@ class Scale {
    * 뒤집어도 영역 밖(영역이 라벨보다 작은 등)이거나 middle/center 처럼 반대쪽이 없으면 원래 배치를 유지한다.
    * @param {Function} layout   (labelOpt) => positions
    * @param {object}   labelOpt 정규화된 라벨 옵션
-   * @param {object}   bounds   { minX, maxX, minY, maxY }
+   * @param {object}   bounds   { minX, maxX, minY, maxY, fitArea? } — fitArea 가 있으면 판정에 쓴다
    * @param {string}   key      'verticalAlign' | 'textAlign'
    *
    * @returns {object} positions
    */
   fitLabelInBounds(layout, labelOpt, bounds, key) {
+    // 판정 영역: 그리기용 bounds 와 경계 좌표 기준이 다른 스케일(StepScale)은 fitArea 를 넘긴다
+    const area = bounds.fitArea ?? bounds;
     const positions = layout(labelOpt);
     const opposite = PLOT_LABEL_FLIP[key]?.[labelOpt[key]];
-    if (!opposite || isLabelBoxInBounds(positions.box, bounds, key)) {
+    if (!opposite || isLabelBoxInBounds(positions.box, area, key)) {
       return positions;
     }
 
     const flipped = layout({ ...labelOpt, [key]: opposite });
-    return isLabelBoxInBounds(flipped.box, bounds, key) ? flipped : positions;
+    if (!isLabelBoxInBounds(flipped.box, area, key)) {
+      return positions;
+    }
+    // 반대편 경계 라벨과 겹치면 되돌릴 수 있도록 원래 배치를 함께 넘긴다(drawPlotBandLabel)
+    return { ...flipped, unflipped: positions };
   }
 
   /**
@@ -1567,17 +1586,33 @@ class Scale {
    * @returns {undefined}
    */
   drawPlotLineLabel(dataPos, labelOpt, bounds, chartRect, value = null) {
+    const prepared = this.preparePlotLineLabel(dataPos, labelOpt, bounds, chartRect, value);
+    if (prepared) {
+      this.drawPlotLabel(prepared.opts, prepared.positions);
+    }
+  }
+
+  /**
+   * plotLine 라벨 1개의 정규화 옵션과 배치를 계산한다(그리지 않음).
+   * @param {number} dataPos   임계선 위치(px)
+   * @param {object} labelOpt  라벨 옵션
+   * @param {object} bounds    { minX, maxX, minY, maxY }
+   * @param {object} chartRect chartRect
+   * @param {number} [value]   표시할 값(축 formatter 적용)
+   *
+   * @returns {{ opts: object, positions: object }|null} 그리지 않는 라벨이면 null
+   */
+  preparePlotLineLabel(dataPos, labelOpt, bounds, chartRect, value = null) {
     if (!labelOpt?.show) {
-      return;
+      return null;
     }
 
     const opts = this.getNormalizedLabelOptions(chartRect, labelOpt, value);
     if (opts.hidden) {
-      return;
+      return null;
     }
 
-    const positions = this.getPlotLineLabelPosition(dataPos, opts, bounds);
-    this.drawPlotLabel(opts, positions);
+    return { opts, positions: this.getPlotLineLabelPosition(dataPos, opts, bounds) };
   }
 
   /**
@@ -1612,18 +1647,32 @@ class Scale {
           ? { textAlign: fromLower ? 'right' : 'left' }
           : { verticalAlign: fromLower ? 'top' : 'bottom' };
       const hideClamped = !!labelOpt.hideClampedValue;
-      if (!(hideClamped && clamped?.from)) {
-        this.drawPlotLineLabel(
-          fromPos,
-          { ...labelOpt, ...fromOverride },
-          bounds,
-          chartRect,
-          fromValue,
-        );
-      }
-      if (!(hideClamped && clamped?.to)) {
-        this.drawPlotLineLabel(toPos, { ...labelOpt, ...toOverride }, bounds, chartRect, toValue);
-      }
+      const fromLabel =
+        hideClamped && clamped?.from
+          ? null
+          : this.preparePlotLineLabel(
+            fromPos,
+            { ...labelOpt, ...fromOverride },
+            bounds,
+            chartRect,
+            fromValue,
+          );
+      const toLabel =
+        hideClamped && clamped?.to
+          ? null
+          : this.preparePlotLineLabel(
+            toPos,
+            { ...labelOpt, ...toOverride },
+            bounds,
+            chartRect,
+            toValue,
+          );
+      this.resolveEdgeLabelOverlap(fromLabel, toLabel);
+      [fromLabel, toLabel].forEach((item) => {
+        if (item) {
+          this.drawPlotLabel(item.opts, item.positions);
+        }
+      });
       return;
     }
 
@@ -1634,6 +1683,29 @@ class Scale {
 
     const positions = this.getPlotBandLabelPosition(fromPos, toPos, opts, bounds);
     this.drawPlotLabel(opts, positions);
+  }
+
+  /**
+   * 밴드 양 끝 라벨 중 영역 보정으로 뒤집힌 라벨이 반대편 라벨과 겹치면 원래 배치로 되돌린다.
+   * (좁은 밴드가 축 끝에 붙으면 뒤집힌 라벨이 반대편 라벨 자리로 가서 가려진다. 되돌리면
+   * 두 라벨이 선의 양쪽에 나뉘는 기존 배치가 된다.) 둘 다 뒤집혔으면 둘 다 되돌린다.
+   * @param {{ positions: object }|null} a  from edge 라벨
+   * @param {{ positions: object }|null} b  to edge 라벨
+   *
+   * @returns {undefined}
+   */
+  resolveEdgeLabelOverlap(a, b) {
+    if (!a?.positions?.box || !b?.positions?.box) {
+      return;
+    }
+    if (!isLabelBoxOverlap(a.positions.box, b.positions.box)) {
+      return;
+    }
+    [a, b].forEach((item) => {
+      if (item.positions.unflipped) {
+        item.positions = item.positions.unflipped;
+      }
+    });
   }
 
   /**

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Scale from './scale';
 import TimeScale from './scale.time';
+import StepScale from './scale.step';
 
 /**
  * plot 라벨 영역 보정(A: 영역 밖이면 선 반대쪽으로 뒤집기)과
@@ -333,5 +334,98 @@ describe('plotBands[].label.hideClampedValue (B)', () => {
     scale.drawPlots();
     expect(args[5]).toBe(0);
     expect(args[7]).toEqual({ from: true, to: false });
+  });
+});
+
+describe('밴드 양 끝 라벨 겹침 (A 보정)', () => {
+  const boxesOverlap = (a, b) =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+  it('y축: 축 끝에 붙은 좁은 밴드(0~1)는 뒤집지 않아 두 라벨이 모두 보인다', () => {
+    const scale = makeScale({ plotBands: [{ from: 0, to: 1, label: LABEL }] });
+    scale.drawPlots();
+
+    const fromBox = byLabel(scale, 'Range 0').positions.box;
+    const toBox = byLabel(scale, 'Range 1').positions.box;
+    expect(boxesOverlap(fromBox, toBox)).toBe(false);
+    // from 은 뒤집으면 to 라벨 자리와 겹치므로 원래대로 선 아래
+    expect(fromBox.top).toBe(320 + 2);
+    expect(byLabel(scale, 'Range 0').positions.pointerEdge).toBe('top');
+    expect(toBox.bottom).toBe(317 - 2);
+  });
+
+  it('x축: 축 끝에 붙은 좁은 밴드(0~1)는 뒤집지 않아 두 라벨이 모두 보인다', () => {
+    const scale = makeScale({ type: 'x', plotBands: [{ from: 0, to: 1, label: LABEL }] });
+    scale.drawPlots();
+
+    const fromBox = byLabel(scale, 'Range 0').positions.box;
+    const toBox = byLabel(scale, 'Range 1').positions.box;
+    expect(boxesOverlap(fromBox, toBox)).toBe(false);
+    expect(fromBox.right).toBe(50); // 원래대로 선 왼쪽
+    expect(toBox.left).toBe(54); // 선 오른쪽
+  });
+
+  it('겹치지 않으면 뒤집힌 배치를 유지한다', () => {
+    const scale = makeScale({ plotBands: [{ from: 0, to: 20, label: LABEL }] });
+    scale.drawPlots();
+
+    expect(byLabel(scale, 'Range 0').positions.box.bottom).toBe(318);
+  });
+
+  it('양쪽 다 뒤집혀 겹치면 둘 다 원래 배치로 되돌린다', () => {
+    const scale = makeScale();
+    const a = { positions: { box: { left: 0, right: 10, top: 0, bottom: 10 }, unflipped: { id: 'a' } } };
+    const b = { positions: { box: { left: 5, right: 15, top: 5, bottom: 15 }, unflipped: { id: 'b' } } };
+    scale.resolveEdgeLabelOverlap(a, b);
+    expect(a.positions).toEqual({ id: 'a' });
+    expect(b.positions).toEqual({ id: 'b' });
+  });
+
+  it('한쪽 라벨이 없으면(hideClampedValue 등) 그대로 둔다', () => {
+    const scale = makeScale();
+    const a = { positions: { box: { left: 0, right: 10, top: 0, bottom: 10 }, unflipped: { id: 'a' } } };
+    scale.resolveEdgeLabelOverlap(a, null);
+    expect(a.positions.unflipped).toEqual({ id: 'a' });
+  });
+});
+
+describe('StepScale 경계 라벨 영역 보정', () => {
+  // aPos x 50~450, labels 4개 → labelGap 100
+  const makeStep = (type) => {
+    const scale = makeScale({
+      Proto: StepScale,
+      type,
+      plotBands: [{ from: 0, to: 4, label: LABEL }],
+    });
+    Object.assign(scale, {
+      labels: ['a', 'b', 'c', 'd'],
+      labelStyle: { show: true },
+      _plotGeom: {
+        aPos: GEOM.aPos,
+        startPoint: type === 'x' ? GEOM.aPos.x1 : GEOM.aPos.y2,
+        endPoint: type === 'x' ? GEOM.aPos.x2 : GEOM.aPos.y1,
+        chartRect: GEOM.chartRect,
+        aliasPixel: 0.5,
+      },
+    });
+    return scale;
+  };
+
+  it('x축: from: 0 / to: 끝 라벨을 plot 안쪽으로 뒤집는다', () => {
+    const scale = makeStep('x');
+    scale.drawPlots();
+
+    const fromBox = byLabel(scale, 'Range 0').positions.box;
+    const toBox = byLabel(scale, 'Range 4').positions.box;
+    expect(fromBox.left).toBe(50); // 뒤집기 전엔 right=50 로 plot 왼쪽 밖
+    expect(toBox.right).toBe(450); // 뒤집기 전엔 left=450 로 plot 오른쪽 밖
+  });
+
+  it('y축: from: 0(하단) / to: 끝(상단) 라벨을 plot 안쪽으로 뒤집는다', () => {
+    const scale = makeStep('y');
+    scale.drawPlots();
+
+    expect(byLabel(scale, 'Range 0').positions.box.bottom).toBe(320 - 2);
+    expect(byLabel(scale, 'Range 4').positions.box.top).toBe(20 + 2);
   });
 });

@@ -59,6 +59,9 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   `verticalAlign` top↔bottom(minY/maxY 판정), X축 세로선(상단 `computeTopLabelBox`·inner)은
   `textAlign` left↔right(minX/maxX 판정). 꼬리 방향·hover hit 영역은 뒤집힌 박스를 따른다.
   뒤집어도 밖이면(영역이 라벨보다 작음) 원래 배치 유지, middle/center 는 대상 아님.
+  plotBand 양 끝 라벨은 뒤집힌 라벨이 반대편 라벨과 겹치면 뒤집기를 취소한다
+  (`resolveEdgeLabelOverlap`, 좁은 밴드가 축 끝에 붙은 경우 — 기존처럼 선 양쪽에 나뉨).
+  판정 영역은 `bounds.fitArea` 가 있으면 그것을 쓴다(StepScale 은 경계 좌표 기준인 aPos).
   배치 계산 자체는 `layoutTopLabelBox`/`layoutInnerLabelBox`(판정 없음).
 
 ### LinearScale (scale.linear.js)
@@ -267,7 +270,8 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   있으면 그 반환값이 value 로 합성된다(value-only 상태 포함). 반환이 null/undefined 면
   축 formatter 로 폴백하고, 숫자 반환은 문자열로 변환해 그대로 쓴다.
 - plot 라벨은 선 기준 정렬(top/bottom, left/right)로 plot 영역을 벗어나면 반대쪽으로 뒤집힌다
-  — 축과 겹치지 않는 라벨의 위치는 바뀌지 않는다. 옵션 없이 항상 동작한다.
+  — 축과 겹치지 않는 라벨의 위치는 바뀌지 않는다. 옵션 없이 항상 동작한다. 단 plotBand 양 끝
+  라벨은 뒤집으면 서로 겹칠 때 뒤집지 않는다.
 - plotBand `label.hideClampedValue`(기본 false): true 면 사용자 from/to 가 축 범위 밖이라
   축 끝으로 잘린 경계의 값 라벨만 그리지 않는다(반대쪽 라벨·채우기·테두리 유지). 값이 축 끝과
   정확히 같거나 미지정이면 잘린 것이 아니므로 표시한다. false 는 잘린 값(축 끝 값)을 표시한다.
