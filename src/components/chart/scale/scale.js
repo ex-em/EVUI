@@ -553,6 +553,8 @@ class Scale {
     }
 
     const plan = this.getPlotDrawPlan(opt);
+    // 라벨은 축 단위로 모아 겹침 판정 후 그린다(drawPlotLabelsTogether)
+    const labelDraws = [];
 
     const { aPos, axisMin, axisMax, aliasPixel, chartRect, labelOffset } = this._plotGeom;
     const xArea = chartRect.chartWidth - (labelOffset.left + labelOffset.right);
@@ -608,7 +610,7 @@ class Scale {
         });
       }
 
-      this.runPlotLabel(plan, labelJobs, () => {
+      labelDraws.push(() => {
         this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, from, to, clamped);
       });
     });
@@ -646,10 +648,14 @@ class Scale {
         }
       }
 
-      this.runPlotLabel(plan, labelJobs, () => {
+      labelDraws.push(() => {
         this.drawPlotLineLabel(dataPos, labelOpt, bounds, chartRect, value);
       });
     });
+
+    if (labelDraws.length) {
+      this.runPlotLabel(plan, labelJobs, () => this.drawPlotLabelsTogether(labelDraws));
+    }
 
     return labelJobs;
   }
@@ -1191,7 +1197,7 @@ class Scale {
     if (!isLabelBoxInBounds(flipped.box, area, key)) {
       return positions;
     }
-    // 반대편 경계 라벨과 겹치면 되돌릴 수 있도록 원래 배치를 함께 넘긴다(drawPlotBandLabel)
+    // 다른 plot 라벨과 겹치면 되돌릴 수 있도록 원래 배치를 함께 넘긴다(resolvePlotLabelOverlaps)
     return { ...flipped, unflipped: positions };
   }
 
@@ -1586,10 +1592,53 @@ class Scale {
    * @returns {undefined}
    */
   drawPlotLineLabel(dataPos, labelOpt, bounds, chartRect, value = null) {
-    const prepared = this.preparePlotLineLabel(dataPos, labelOpt, bounds, chartRect, value);
-    if (prepared) {
-      this.drawPlotLabel(prepared.opts, prepared.positions);
+    this.emitPlotLabel(this.preparePlotLineLabel(dataPos, labelOpt, bounds, chartRect, value));
+  }
+
+  /**
+   * 계산된 라벨 1개를 내보낸다. drawPlotLabelsTogether 안이면 모아 두고(겹침 판정 후 일괄
+   * 그리기), 아니면 바로 그린다.
+   * @param {{ opts: object, positions: object }|null} item
+   *
+   * @returns {undefined}
+   */
+  emitPlotLabel(item) {
+    if (!item) {
+      return;
     }
+    if (this._plotLabelCollector) {
+      this._plotLabelCollector.push(item);
+    } else {
+      this.drawPlotLabel(item.opts, item.positions);
+    }
+  }
+
+  /**
+   * 한 축의 plot 라벨을 모두 계산한 뒤, 영역 보정으로 뒤집힌 라벨이 다른 라벨과 겹치면
+   * 뒤집기를 취소하고(resolvePlotLabelOverlaps) 원래 순서대로 그린다.
+   * `_plotLabelSink`(chart.core.drawPlotPass 가 모든 축에 같은 배열로 설정)가 있으면 그리지 않고
+   * 넘겨, 여러 축의 라벨을 함께 판정하게 한다.
+   * @param {Function[]} draws  drawPlotBandLabel / drawPlotLineLabel 을 부르는 함수들(그리기 순서)
+   *
+   * @returns {undefined}
+   */
+  drawPlotLabelsTogether(draws) {
+    const items = [];
+    this._plotLabelCollector = items;
+    try {
+      draws.forEach((draw) => draw());
+    } finally {
+      this._plotLabelCollector = null;
+    }
+    items.forEach((item) => {
+      item.axis = this;
+    });
+    if (this._plotLabelSink) {
+      this._plotLabelSink.push(...items);
+      return;
+    }
+    this.resolvePlotLabelOverlaps(items);
+    items.forEach((item) => this.drawPlotLabel(item.opts, item.positions));
   }
 
   /**
@@ -1667,12 +1716,11 @@ class Scale {
             chartRect,
             toValue,
           );
-      this.resolveEdgeLabelOverlap(fromLabel, toLabel);
-      [fromLabel, toLabel].forEach((item) => {
-        if (item) {
-          this.drawPlotLabel(item.opts, item.positions);
-        }
-      });
+      if (!this._plotLabelCollector) {
+        this.resolvePlotLabelOverlaps([fromLabel, toLabel].filter(Boolean));
+      }
+      this.emitPlotLabel(fromLabel);
+      this.emitPlotLabel(toLabel);
       return;
     }
 
@@ -1681,32 +1729,36 @@ class Scale {
       return;
     }
 
-    const positions = this.getPlotBandLabelPosition(fromPos, toPos, opts, bounds);
-    this.drawPlotLabel(opts, positions);
+    this.emitPlotLabel({ opts, positions: this.getPlotBandLabelPosition(fromPos, toPos, opts, bounds) });
   }
 
   /**
-   * 밴드 양 끝 라벨 중 영역 보정으로 뒤집힌 라벨이 반대편 라벨과 겹치면 원래 배치로 되돌린다.
-   * (좁은 밴드가 축 끝에 붙으면 뒤집힌 라벨이 반대편 라벨 자리로 가서 가려진다. 되돌리면
-   * 두 라벨이 선의 양쪽에 나뉘는 기존 배치가 된다.) 둘 다 뒤집혔으면 둘 다 되돌린다.
-   * @param {{ positions: object }|null} a  from edge 라벨
-   * @param {{ positions: object }|null} b  to edge 라벨
+   * 영역 보정으로 뒤집힌 라벨이 다른 plot 라벨(같은 밴드의 반대편 경계, 다른 plotLine·plotBand)과
+   * 겹치면 뒤집기를 취소해 원래 배치로 되돌린다. 뒤집기는 새 겹침을 만들지 않을 때만 유지한다.
+   * 되돌리면 다른 라벨의 판정이 바뀔 수 있어 더 바뀌지 않을 때까지 반복한다(되돌리기만 하므로
+   * 최대 라벨 수만큼 돈다). 원래 배치끼리 겹치던 것은 기존 동작과 같아 건드리지 않는다.
+   * @param {{ positions: object }[]} items  plot 라벨(opts, positions). 한 축 또는 여러 축
    *
    * @returns {undefined}
    */
-  resolveEdgeLabelOverlap(a, b) {
-    if (!a?.positions?.box || !b?.positions?.box) {
-      return;
-    }
-    if (!isLabelBoxOverlap(a.positions.box, b.positions.box)) {
-      return;
-    }
-    [a, b].forEach((item) => {
-      if (item.positions.unflipped) {
-        item.positions = item.positions.unflipped;
+  resolvePlotLabelOverlaps(items) {
+    const placed = items.filter((item) => item?.positions?.box);
+    const overlapsOther = (item) =>
+      placed.some(
+        (other) => other !== item && isLabelBoxOverlap(item.positions.box, other.positions.box),
+      );
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const item of placed) {
+        if (item.positions.unflipped && overlapsOther(item)) {
+          item.positions = item.positions.unflipped;
+          changed = true;
+        }
       }
-    });
+    }
   }
+
 
   /**
    * Check if the label width is greater than the fix width

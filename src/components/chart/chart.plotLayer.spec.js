@@ -198,13 +198,14 @@ describe('plot.layer — 요소별 z-order', () => {
     expect(chart.plotLabelHitRegions).toEqual([{ id: 'line-label' }]);
   });
 
-  it('drawPlots() 를 pass 없이 호출하면 모든 요소·라벨을 즉시 그린다(단일 패스 호환)', () => {
+  it('drawPlots() 를 pass 없이 호출하면 모든 요소·라벨을 즉시 그린다(라벨은 그 축의 band/line 뒤)', () => {
     const log = [];
     const axis = makeScale(Scale, log);
     axis.ctx = makeCtx(log);
     const jobs = axis.drawPlots();
     expect(jobs).toEqual([]);
-    expect(log).toEqual(['bandFill', 'bandBorder', 'label', 'line', 'label']);
+    // 라벨은 겹침 판정을 위해 축 단위로 모아 band/line 뒤에 그린다('above' pass 와 같은 순서)
+    expect(log).toEqual(['bandFill', 'bandBorder', 'line', 'label', 'label']);
   });
 
   it('worker 사망 폴백: below 요소는 static 에 이미 있으므로 above 요소·라벨만 series 위에 그린다', () => {
