@@ -1,3 +1,15 @@
+# [3.30.0](https://github.com/ex-em/EVUI/compare/3.29.0...3.30.0) (2026-12-28)
+
+
+### Bug Fixes
+
+* **chart:** 합친 plotBand 라벨이 영역에 들어가지 않으면 합치지 않고 같은 포맷 값은 한 번만 쓴다 ([f1c5b02](https://github.com/ex-em/EVUI/commit/f1c5b02eac20557f4d38fa68efd08d9c494d85bd))
+
+
+### Features
+
+* **chart:** 좁은 plotBand 의 두 경계 값 라벨을 하나로 합쳐 영역 안에 표시한다 ([7214eb4](https://github.com/ex-em/EVUI/commit/7214eb444540e84ecd54c34861a5362bc1f94d6e))
+
 # [3.29.0](https://github.com/ex-em/EVUI/compare/3.28.0...3.29.0) (2026-12-24)
 
 
