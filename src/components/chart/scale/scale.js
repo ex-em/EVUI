@@ -1009,14 +1009,13 @@ class Scale {
 
     // 텍스트 결정 (alias=text, value=라벨 valueFormatter 우선, 없으면 축 formatter)
     const aliasText = merged.text != null ? String(merged.text) : '';
-    // 값 범위([작은 값, 큰 값])는 각 값을 따로 포맷해 구분자로 잇는다
+    // 값 범위([작은 값, 큰 값])는 각 값을 따로 포맷해 구분자로 잇는다. 포맷 결과가 같으면
+    // (두께 0 밴드, 반올림하는 formatter 등) 같은 값을 두 번 찍지 않고 하나만 쓴다.
     const isRange = Array.isArray(value);
     let formattedValue = '';
     if (merged.showValue) {
       formattedValue = isRange
-        ? value
-          .map((v) => this.formatPlotLabelValue(merged, v))
-          .filter((t) => t)
+        ? [...new Set(value.map((v) => this.formatPlotLabelValue(merged, v)).filter((t) => t))]
           .join(PLOT_BAND_RANGE_SEPARATOR)
         : this.formatPlotLabelValue(merged, value);
     }
@@ -1708,6 +1707,7 @@ class Scale {
    * plotBand 라벨 렌더. showValue 면 from·to 양 끝에 각각, 아니면 단일 라벨.
    * 양 끝 라벨을 영역 안에 서로 겹치지 않게 둘 수 없으면(isBandLabelPairCramped) 큰 값 경계
    * 자리에 "작은 값~큰 값" 라벨 하나만 그린다(우선순위: 영역 안 > 겹치지 않음 > 값을 따로 표시).
+   * 합친 라벨이 영역 안 어디에도 들어가지 않으면 합치지 않는다.
    * @param {number} fromPos    from edge 위치(px)
    * @param {number} toPos      to edge 위치(px)
    * @param {object} labelOpt   라벨 옵션
@@ -1744,17 +1744,30 @@ class Scale {
         hideClamped && clamped?.from ? null : prepare(fromPos, fromOverride, fromValue);
       const toLabel = hideClamped && clamped?.to ? null : prepare(toPos, toOverride, toValue);
 
-      // 뒤집힌 라벨이 반대편 경계와 겹치는 경우는 여기서 합치므로, 같은 밴드 안에서는 뒤집기를
-      // 되돌릴 일이 없다(다른 plot 라벨과의 겹침은 resolvePlotLabelOverlaps 가 판정).
-      let labels = [fromLabel, toLabel];
+      let labels = [fromLabel, toLabel].filter(Boolean);
       if (isBandLabelPairCramped(fromLabel, toLabel)) {
         // 큰 값 경계의 바깥쪽(원래 큰 값 라벨 자리)에 두고, 영역 밖이면 같은 규칙으로 뒤집는다.
-        // 두 경계 값이 같으면(두께 0 밴드) 범위가 아니므로 값 하나만 표시한다.
-        const [lowValue, highValue] = fromLower ? [fromValue, toValue] : [toValue, fromValue];
-        const range = lowValue === highValue ? highValue : [lowValue, highValue];
-        labels = [
-          fromLower ? prepare(toPos, toOverride, range) : prepare(fromPos, fromOverride, range),
-        ];
+        // 합친 텍스트가 길어 그 경계 어느 쪽에도 들어가지 않으면 작은 값 경계 자리를 쓴다.
+        const range = fromLower ? [fromValue, toValue] : [toValue, fromValue];
+        const high = fromLower ? [toPos, toOverride] : [fromPos, fromOverride];
+        const low = fromLower ? [fromPos, fromOverride] : [toPos, toOverride];
+        const area = bounds.fitArea ?? bounds;
+        const key = this.type === 'x' ? 'textAlign' : 'verticalAlign';
+        const inArea = (item) =>
+          !!item?.positions?.box && isLabelBoxInBounds(item.positions.box, area, key);
+        let mergedLabel = prepare(...high, range);
+        if (!inArea(mergedLabel)) {
+          mergedLabel = prepare(...low, range);
+        }
+        // 합쳐도 영역 안에 둘 수 없으면(plot 이 합친 라벨보다 좁음) 합칠 이유가 없으므로
+        // 두 라벨을 그대로 두고, 아래 겹침 판정이 뒤집기를 취소한다(합치기 이전 동작).
+        if (inArea(mergedLabel)) {
+          labels = [mergedLabel];
+        }
+      }
+
+      if (!this._plotLabelCollector) {
+        this.resolvePlotLabelOverlaps(labels);
       }
       labels.forEach((item) => this.emitPlotLabel(item));
       return;
@@ -1772,7 +1785,8 @@ class Scale {
    * 영역 보정으로 뒤집힌 라벨이 다른 plot 라벨(다른 plotLine·plotBand)과 겹치면 뒤집기를 취소해
    * 원래 배치로 되돌린다. 뒤집기는 새 겹침을 만들지 않을 때만 유지한다.
    * 같은 밴드의 반대편 경계와 겹치는 경우는 여기 오기 전에 한 라벨로 합쳐진다(drawPlotBandLabel).
-   * 합친 라벨도 다른 라벨과 같은 규칙으로 판정한다.
+   * 합친 라벨도 다른 라벨과 같은 규칙으로 판정한다. 합친 라벨이 영역에 들어가지 않아 합치지
+   * 못한 밴드는 두 경계 라벨이 그대로 와서, 반대편과 겹치는 뒤집기를 여기서 취소한다.
    * 되돌리면 다른 라벨의 판정이 바뀔 수 있어 더 바뀌지 않을 때까지 반복한다(되돌리기만 하므로
    * 최대 라벨 수만큼 돈다). 원래 배치끼리 겹치던 것은 기존 동작과 같아 건드리지 않는다.
    * @param {{ positions: object }[]} items  plot 라벨(opts, positions). 한 축 또는 여러 축
