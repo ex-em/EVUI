@@ -71,8 +71,11 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   경계 라벨과 겹치면(`isBandLabelPairCramped`) — 두 라벨 대신 한 라벨을 그린다. 우선순위는
   「영역 안 > 라벨끼리 겹치지 않음 > 경계 값을 따로 표시」.
   텍스트는 `{text} {작은 값}~{큰 값}`(각 값에 `valueFormatter`/축 formatter 를 따로 적용,
-  value-only 면 `{작은 값}~{큰 값}`, 두 값이 같으면 값 하나). 위치는 큰 값 경계의 바깥쪽
+  value-only 면 `{작은 값}~{큰 값}`, 포맷한 두 값이 같으면 값 하나). 위치는 큰 값 경계의 바깥쪽
   (Y축 위·X축 오른쪽 = 원래 큰 값 라벨 자리)이고, 영역 밖이면 `fitLabelInBounds` 로 뒤집는다.
+  합친 텍스트가 길어 그 경계 어느 쪽에도 들어가지 않으면 작은 값 경계 자리를 쓰고, 그래도 영역
+  밖이면(plot 이 합친 라벨보다 좁음) 합치지 않는다 — 두 라벨이 그대로 겹침 판정으로 가서
+  뒤집기가 취소된다(합치기 이전 동작).
   판정은 밴드 단위로 다른 plot 과의 겹침 판정보다 먼저 하고, 합친 라벨은 일반 라벨과 똑같이
   `resolvePlotLabelOverlaps` 대상이 된다. `hideClampedValue` 로 한쪽이 생략됐거나, 영역이
   라벨보다 작아 뒤집지 못한 경우는 합치지 않는다. hover hit 영역은 합친 박스 하나이고
@@ -289,9 +292,9 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   다른 plot(다른 plotLine·plotBand) 라벨과 겹치는 경우는 뒤집지 않는다.
 - `showValue` plotBand 의 뒤집힌 경계 라벨이 같은 밴드의 반대편 경계 라벨과 겹치면(예: 축
   0~100 의 `from: 0, to: 5`) 두 라벨 대신 `{text} {작은 값}~{큰 값}` 라벨 하나를 큰 값 경계
-  자리에 그리고, 그 자리가 영역 밖이면(`to` 가 축 최댓값) 안쪽으로 뒤집는다. 두 라벨이 영역
-  안에 따로 놓이는 밴드, plotLine 라벨, 다른 plot 라벨과의 겹침 규칙은 바뀌지 않는다
-  (`scale.plotLabel.spec.js`).
+  자리에 그리고, 그 자리가 영역 밖이면(`to` 가 축 최댓값) 안쪽으로 뒤집는다. 합친 라벨이 영역
+  안 어디에도 들어가지 않으면 합치지 않는다. 두 라벨이 영역 안에 따로 놓이는 밴드, plotLine
+  라벨, 다른 plot 라벨과의 겹침 규칙은 바뀌지 않는다 (`scale.plotLabel.spec.js`).
 - plotBand `label.hideClampedValue`(기본 false): true 면 사용자 from/to 가 축 범위 밖이라
   축 끝으로 잘린 경계의 값 라벨만 그리지 않는다(반대쪽 라벨·채우기·테두리 유지). 값이 축 끝과
   정확히 같거나 미지정이면 잘린 것이 아니므로 표시한다. false 는 잘린 값(축 끝 값)을 표시한다.

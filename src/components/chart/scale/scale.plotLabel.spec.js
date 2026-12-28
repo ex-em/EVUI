@@ -706,6 +706,15 @@ describe('좁은 plotBand 경계 라벨 합치기 (C)', () => {
       expect(byLabel(scale, 'Range 0').positions.box.bottom).toBe(320 - 2);
     });
 
+    it('값은 달라도 포맷한 결과가 같으면 같은 값을 두 번 찍지 않는다', () => {
+      // 0.2 와 0.4 는 반올림하면 둘 다 "0" → "Range 0~0" 이 아니라 "Range 0"
+      const label = { ...LABEL, valueFormatter: (v) => `${Math.round(v)}` };
+      const scale = makeScale({ plotBands: [{ from: 0.2, to: 0.4, label }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['Range 0']);
+    });
+
     it('영역이 라벨보다 작아 뒤집을 수 없으면 합치지 않고 원래 배치를 유지한다', () => {
       const scale = makeScale();
       const tiny = { minX: 50, maxX: 451.5, minY: 310, maxY: 320 }; // 높이 10 < 박스 16
@@ -930,6 +939,14 @@ describe('좁은 plotBand 경계 라벨 합치기 (C)', () => {
       expect(scale.plotLabelHitRegions[0]).toEqual(
         expect.objectContaining({ y: 22, height: BOX_H, text: 'Range 95~100' }),
       );
+    });
+
+    it('값 하나로 줄어든 합친 라벨(두께 0 밴드)도 전체 텍스트를 보여 준다', () => {
+      const scale = makeScale({ plotBands: [{ from: 0, to: 0, label: { ...LABEL, ...hover } }] });
+      scale.drawPlots();
+
+      expect(labelsOf(scale)).toEqual(['0']);
+      expect(scale.plotLabelHitRegions.map((r) => r.text)).toEqual(['Range 0']);
     });
 
     it('합치지 않은 넓은 밴드는 경계마다 원본 텍스트 그대로다', () => {
@@ -1170,20 +1187,61 @@ describe('좁은 plotBand 경계 라벨 합치기 (C)', () => {
       expect(byLabel(scale, 'B 5~10').positions.unflipped).toBeUndefined();
     });
 
-    it('x축 plot 이 합친 라벨보다 좁아 어느 쪽에도 들어가지 않으면 원래 자리(큰 값 경계 오른쪽)에 둔다', () => {
-      // plot x 50~110(폭 60), 합친 라벨 폭 62
-      const scale = makeScale({ type: 'x', plotBands: [{ from: 0, to: 5, label: LABEL }] });
-      scale._plotGeom = {
-        ...GEOM,
-        aPos: { x1: 50, x2: 110, y1: 20, y2: 320 },
-        labelOffset: { left: 50, right: 390, top: 20, bottom: 80 },
+    describe('x축: 합친 라벨이 길어 큰 값 경계에 들어가지 않을 때', () => {
+      // plot 폭을 줄인 x축. x(v) = ceil(50 + (폭 / 100) * v)
+      const narrowX = (plotWidth, band) => {
+        const scale = makeScale({ type: 'x', plotBands: [{ ...band, label: LABEL }] });
+        scale._plotGeom = {
+          ...GEOM,
+          aPos: { x1: 50, x2: 50 + plotWidth, y1: 20, y2: 320 },
+          labelOffset: { left: 50, right: 450 - plotWidth, top: 20, bottom: 80 },
+        };
+        return scale;
       };
-      scale.drawPlots();
 
-      expect(labelsOf(scale)).toEqual(['Range 0~5']);
-      const { box, unflipped } = byLabel(scale, 'Range 0~5').positions;
-      expect(box.left).toBe(53);
-      expect(unflipped).toBeUndefined();
+      it('작은 값 경계 자리에는 들어가면 그 자리(선 오른쪽)에 둔다', () => {
+        // plot x 50~130(폭 80), to=40(x=82). 합친 라벨 폭 68 은 82 의 오른쪽([82, 150])에도
+        // 왼쪽([14, 82])에도 못 들어가지만 from(x=50) 오른쪽([50, 118])에는 들어간다
+        const scale = narrowX(80, { from: 0, to: 40 });
+        scale.drawPlots();
+
+        expect(labelsOf(scale)).toEqual(['Range 0~40']);
+        const { box, pointerTipX } = byLabel(scale, 'Range 0~40').positions;
+        expect(box.left).toBe(50);
+        expect(box.right).toBe(50 + 10 * 6 + 8);
+        expect(box.right).toBeLessThanOrEqual(131.5);
+        expect(pointerTipX).toBe(50);
+      });
+
+      it('어느 자리에도 들어가지 않으면(plot 이 합친 라벨보다 좁음) 합치지 않고 이전처럼 둔다', () => {
+        // plot x 50~110(폭 60), 합친 라벨 폭 62. 합치면 값이 잘리므로 두 라벨 그대로:
+        // 뒤집힌 from 라벨은 반대편과 겹쳐 뒤집기가 취소된다(합치기 이전 동작)
+        const scale = narrowX(60, { from: 0, to: 5 });
+        scale.drawPlots();
+
+        expect(labelsOf(scale)).toEqual(['Range 0', 'Range 5']);
+        expect(byLabel(scale, 'Range 0').positions.box.right).toBe(50); // 원래대로 선 왼쪽
+        expect(byLabel(scale, 'Range 5').positions.box.left).toBe(53);
+      });
+
+      it('축 최댓값 쪽 밴드도 합친 라벨이 plot 보다 길면 합치지 않고 이전처럼 둔다', () => {
+        // plot x 50~120(폭 70), 합친 라벨("Range 99~100") 폭 80
+        const scale = narrowX(70, { from: 99, to: 100 });
+        scale.drawPlots();
+
+        expect(labelsOf(scale)).toEqual(['Range 99', 'Range 100']);
+        expect(byLabel(scale, 'Range 99').positions.box.right).toBe(120); // 영역 안, 그대로
+        expect(byLabel(scale, 'Range 100').positions.box.left).toBe(120); // 원래대로 선 오른쪽
+      });
+
+      it('수집기 없이 직접 불러도, 합치지 못한 두 라벨의 뒤집기를 취소한다', () => {
+        const scale = makeScale({ type: 'x' });
+        const bounds = { minX: 50, maxX: 111.5, minY: 18.5, maxY: 320 };
+        scale.drawPlotBandLabel(50, 53, LABEL, bounds, GEOM.chartRect, 0, 5);
+
+        expect(labelsOf(scale)).toEqual(['Range 0', 'Range 5']);
+        expect(byLabel(scale, 'Range 0').positions.box.right).toBe(50);
+      });
     });
 
     it('maxWidth 를 지정하면 합친 라벨의 박스 폭도 maxWidth 를 따른다(텍스트가 길어도 넓히지 않는다)', () => {
