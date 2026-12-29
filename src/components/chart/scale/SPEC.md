@@ -124,13 +124,11 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   maxSteps 초과 시 interval ×2, `maxSteps/2` 미만이면 ÷2(rangeMagnitude ≥ 0 이면 정수 유지
   가능할 때만) 반복. graphMax 는 `ceil(graphMin + steps*interval)`.
   값 자체의 로그 변환은 수행하지 않는다(라벨·위치 모두 선형 값 기준).
-- [NEEDS CLARIFICATION: scale.logarithmic.js:18 의 `typeof range === 'function'` 은 지역 변수
-  `range` 가 없어 항상 false — 함수형 range 분기(`this.range(min, max)`)가 log 축에서는 절대
-  실행되지 않는다. `typeof this.range` 의 오타인지 의도인지?]
-- [NEEDS CLARIFICATION: chart.core.js:1178 은 `new LogarithmicScale(dir, axis, ctx)` 로
-  `options` 를 전달하지 않아 log 축의 `this.options` 는 undefined — base `draw()` 의
-  options 의존 기능(selectLabel 블러, labelTip, brush, flow)이 log 축에서만 비활성이다.
-  의도된 제약인가?]
+- 함수형 `range` 는 `typeof this.range === 'function'` 으로 판정해 `this.range(min, max)` 결과로
+  min/max 를 정한다 — 다른 스케일과 동일하게 log 축에서도 동작한다 (#2318).
+- `createAxes` 는 `new LogarithmicScale(dir, axis, ctx, options)` 로 chart options 를 전달하므로
+  log 축도 base `draw()` 의 options 의존 기능(selectLabel 블러, labelTip, brush, flow)을
+  다른 축과 같이 사용한다 (#2318).
 
 ### TimeScale (scale.time.js)
 
