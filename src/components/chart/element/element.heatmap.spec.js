@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import HeatMap from './element.heatmap';
+import modules from '../model/model.store';
 
 const createHeatMap = (overrides = {}) => {
   const hm = Object.create(HeatMap.prototype);
@@ -182,5 +183,80 @@ describe('element.heatMap overlay 분리 (draw 래스터 ↔ drawOverlay overlay
     hm.getItemInfo = () => ({ show: true, isHighlight: false });
     hm.drawOverlay(baseParam({ overlayCtx: makeCtx() }));
     expect(highlightCtxList).toHaveLength(0);
+  });
+});
+
+// ─────────────────────────────────────────────────
+describe('HeatMap Element - getSeriesValueOptForHeatMap/valueOpt', () => {
+  const baseColorOpt = {
+    min: '#FFFFFF',
+    max: '#0052FF',
+    rangeCount: 5,
+    colorsByRange: [],
+    stroke: { show: false, color: '#FFFFFF', lineWidth: 1, opacity: 1, radius: 0 },
+    error: '#FF0000',
+    decimalPoint: 0,
+  };
+
+  const createValueScale = (values, opt = {}) => {
+    const colorOpt = { ...baseColorOpt, ...opt };
+    const hm = new HeatMap('s0', {}, colorOpt, false, false);
+    hm.data = values.map(v => ({ o: v }));
+    hm.valueOpt = modules.getSeriesValueOptForHeatMap.call(
+      { options: { heatMapColor: colorOpt } },
+      hm,
+    );
+    return hm;
+  };
+
+  it('좁은 값 범위나 같은 값에서도 interval 이 0 이 되지 않아 셀이 그려진다', () => {
+    const cases = [
+      { values: [5, 5, 5], decimalPoint: 1, min: 5, max: 5 },
+      { values: [5], decimalPoint: 1, min: 5, max: 5 },
+      { values: [0, 0, 0], decimalPoint: 1, min: 0, max: 0 },
+      { values: [5, 5.1, 5.2], decimalPoint: 1, min: 5, max: 5.2 },
+      { values: [7, 7, 7], decimalPoint: 0, min: 7, max: 7 },
+    ];
+
+    cases.forEach(({ values, decimalPoint, min, max }) => {
+      const hm = createValueScale(values, { decimalPoint });
+      expect(hm.valueOpt.min).toBe(min);
+      expect(hm.valueOpt.max).toBe(max);
+      expect(hm.valueOpt.interval).toBeGreaterThan(0);
+
+      values.forEach((value) => {
+        const info = hm.getItemInfo(value);
+        expect(info.show).toBe(true);
+        expect(typeof info.dataColor).toBe('string');
+        expect(info.id).toMatch(/^color#\d+$/);
+      });
+    });
+  });
+
+  it('null 과 undefined 셀은 min/max 계산에서 빠진다', () => {
+    const hm = createValueScale([5, undefined, 50]);
+    expect(hm.valueOpt.min).toBe(5);
+    expect(hm.valueOpt.max).toBe(50);
+    expect(hm.getItemInfo(5).show).toBe(true);
+    expect(hm.getItemInfo(50).show).toBe(true);
+
+    const withNull = createValueScale([100, null, 200], { decimalPoint: 0 });
+    expect(withNull.valueOpt.min).toBe(100);
+    expect(withNull.valueOpt.max).toBe(200);
+    expect(withNull.getItemInfo(100).show).toBe(true);
+  });
+
+  it('gradient 범례에서도 null/undefined 가 min/max 를 망가뜨리지 않는다', () => {
+    const colorOpt = { ...baseColorOpt };
+    const hm = new HeatMap('s0', {}, colorOpt, false, true);
+    hm.data = [{ o: 5 }, { o: undefined }, { o: 50 }];
+    hm.valueOpt = modules.getSeriesValueOptForHeatMap.call(
+      { options: { heatMapColor: colorOpt } },
+      hm,
+    );
+    expect(hm.valueOpt.min).toBe(5);
+    expect(hm.valueOpt.max).toBe(50);
+    expect(hm.getItemInfo(5).show).toBe(true);
+    expect(hm.getItemInfo(50).show).toBe(true);
   });
 });

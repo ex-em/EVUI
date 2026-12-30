@@ -19,7 +19,8 @@ EvChart 코어에 mixin되는 데이터 모델 계층이다. 사용자가 넘긴
 - **스택 데이터셋**: `addSeriesStackDS(data, label, sIdx, tops, prevData)`가 그룹의 부호별 누적 top(`stackTops` Map의 `{pos[], neg[]}`)에서 base를 O(1) 조회해 `y = base + own`, `o = own`, `b = base`를 만든다. 각 series 계산 직후 `updateStackTops`가 show series의 유효(position≠null && passingValue 아님) 포인트만 부호별 top에 기록한다 — 그룹 전체 O(L·S²)→O(L·S).
 - **점객체 풀 재사용**: `addSeriesDS`/`addSeriesStackDS`/`addData`는 직전 데이터셋(`prevData`/`target`)의 점객체를 전 필드 덮어쓰기로 재사용해 매 틱 N개 객체 할당(GC 압력)을 제거한다. 새 데이터가 짧으면 새 길이만 반환한다(stale 없음).
 - **pie/sunburst 데이터셋**: `createPieDataSet`은 show series의 `data[sId][0]`을 `pieDataSet[0]`에 값 내림차순으로 쌓는다. `options.sunburst`면 `createSunburstDataSet`이 children을 BFS로 depth별 `pieDataSet[depth]`에 펼치고, 자식이 없거나 show 자식이 없는 slice에는 `id: 'dummy'` slice를 삽입한다. `calculateAngle`이 depth 0은 12시 방향(1.5π)부터, 하위 depth는 부모 각도 범위를 값 비율로 분할해 `sa`/`ea`를 계산하고, dummy-only depth를 제거하며 `options.reverse`면 배열을 뒤집는다. [NEEDS CLARIFICATION: dummy-only depth 제거 루프가 `pieDataSet.splice(dummyIndex, 1)`로 배열 변수 자체를 splice 인덱스에 전달한다 — 복수 dummy depth에서 의도대로 동작하는가?]
-- **scatter/heatMap 데이터셋**: `addSeriesDSforScatter`는 `{x, y, color}` 입력을 `addData`로 점객체화한다. `addSeriesDSForHeatMap`은 `{x, y, o:value, dataColor, cId:null, ...}` 형태로 매핑하고, `getSeriesValueOptForHeatMap`이 색상 구간 수(`colorsByRange.length || rangeCount`) 기반 `{min, max, interval, existError, decimalPoint}`를 계산한다(음수 값 존재 시 non-gradient에 Error colorState 추가).
+- **scatter/heatMap 데이터셋**: `addSeriesDSforScatter`는 `{x, y, color}` 입력을 `addData`로 점객체화한다. `addSeriesDSForHeatMap`은 `{x, y, o:value, dataColor, cId:null, ...}` 형태로 매핑하고, `getSeriesValueOptForHeatMap`이 색상 구간 수(`colorsByRange.length || rangeCount`) 기반 `{min, max, interval, existError, decimalPoint}`를 계산한다(음수 값 존재 시 non-gradient에 Error colorState 추가). null/undefined 셀은 min/max 계산에서 제외하고, 반올림으로 interval 이 0 이 되면 decimalPoint 기반 최소 양수 간격으로 대체한다.
+
 
 ### realTimeScatter 링 버퍼 (model.store.js)
 

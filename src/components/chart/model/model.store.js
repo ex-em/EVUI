@@ -1108,18 +1108,32 @@ const modules = {
 
     let isExistError = false;
     data.forEach(({ o: value }) => {
-      if (maxValue < value) {
-        maxValue = Math.max(maxValue, value);
+      // null/undefined 셀은 그리지 않는 값이므로 min/max 계산에서 제외한다.
+      if (value === null || value === undefined) {
+        return;
       }
 
-      if (value < 0) {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric)) {
+        return;
+      }
+
+      if (maxValue < numeric) {
+        maxValue = Math.max(maxValue, numeric);
+      }
+
+      if (numeric < 0) {
         isExistError = true;
       } else if (minValue === undefined) {
-        minValue = value;
+        minValue = numeric;
       } else {
-        minValue = Math.min(minValue, value);
+        minValue = Math.min(minValue, numeric);
       }
     });
+
+    if (minValue === undefined) {
+      minValue = 0;
+    }
 
     if (isExistError && !isGradient && colorState.length === rangeCount) {
       colorState.push({
@@ -1138,6 +1152,11 @@ const modules = {
       } else {
         interval = 1;
       }
+    }
+
+    // 반올림으로 interval 이 0 이 되면(좁은 값 범위/같은 값) 색 인덱스가 NaN 이 된다.
+    if (!(interval > 0) || !Number.isFinite(interval)) {
+      interval = decimalPoint > 0 ? 10 ** -decimalPoint : 1;
     }
 
     return {
