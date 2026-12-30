@@ -78,6 +78,9 @@ export default {
       state.timer = null;
     };
     const closeMsg = () => {
+      if (!state.isShow) {
+        return;
+      }
       state.isShow = false;
       if (props.onClose) {
         props.onClose();

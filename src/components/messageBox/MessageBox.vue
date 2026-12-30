@@ -136,6 +136,9 @@ export default {
       iconClass: '',
     });
     const closeMsg = (btnType) => {
+      if (!state.isShow) {
+        return;
+      }
       if (!props.closeOnClickModal && btnType === 'modal') {
         return;
       }
@@ -152,7 +155,7 @@ export default {
     };
     const keydown = (e) => {
       if (e.keyCode === 27 && state.isShow) {
-        closeMsg();
+        closeMsg('cancel');
       }
     };
 
