@@ -635,8 +635,10 @@ const modules = {
     this.legendBoxDOM.addEventListener('mouseleave', this.onLegendBoxLeave);
 
     if (this.options.legend.virtualScroll && !this.useTable) {
-      this.legendBoxDOM.addEventListener('resize', this.updateVisibleRowCount);
-      this.legendBoxDOM.addEventListener('scroll', this.renderVisibleLegends.bind(this));
+      // resize 이벤트는 window 전용이라 legendBoxDOM 에서 발생하지 않는다.
+      // 차트 resize() 에서 직접 updateVisibleRowCount 와 renderVisibleLegends 를 호출한다.
+      this._legendScrollHandler = this.renderVisibleLegends.bind(this);
+      this.legendBoxDOM.addEventListener('scroll', this._legendScrollHandler);
     }
 
     this.initResizeEvent();

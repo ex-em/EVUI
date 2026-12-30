@@ -2154,6 +2154,17 @@ class EvChart {
     // resize 는 캔버스를 막 리사이즈해 display 가 비워진 상태 → worker 비동기 합성을 기다리면 깜빡인다.
     // 이 프레임은 main 으로 동기 렌더한다(steady-state tick 은 계속 worker 사용).
     this.drawChart(undefined, true);
+    // 가상 스크롤 범례는 차트 영역이 바뀌면 보이는 행 수를 다시 계산해 늘어난 영역을 채운다.
+    if (
+      this.options.legend.show &&
+      !this.options.legend.external &&
+      this.options.legend.virtualScroll &&
+      !this.useTable &&
+      this.legendBoxDOM
+    ) {
+      this.updateVisibleRowCount();
+      this.renderVisibleLegends();
+    }
     if (this.dragDisplayCanvas) {
       this.refreshDragDisplayCanvas();
     }
@@ -2385,8 +2396,10 @@ class EvChart {
           this.legendBoxDOM.removeEventListener('mousedown', this.onLegendMouseDown);
         }
         if (this.options.legend.virtualScroll && !this.useTable) {
-          this.legendBoxDOM.removeEventListener('resize', this.updateVisibleRowCount);
-          this.legendBoxDOM.removeEventListener('scroll', this.renderVisibleLegends);
+          if (this._legendScrollHandler) {
+            this.legendBoxDOM.removeEventListener('scroll', this._legendScrollHandler);
+            this._legendScrollHandler = null;
+          }
         }
       }
 
