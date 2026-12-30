@@ -3,7 +3,7 @@
     :class="[icon, { [`ev-icon-${size}`]: !!size }]"
     :style="{ color }"
     @click="onClick"
-    @dblClick="onDblClick"
+    @dblclick="onDblClick"
     @contextmenu="onContextMenu"
   />
 </template>
