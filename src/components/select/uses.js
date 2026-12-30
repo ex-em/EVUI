@@ -499,15 +499,23 @@ export const useDropdown = (param) => {
     isDropbox.value = false;
   };
 
-  const allCheck = ref(false);
+  // 전체선택 판정은 화면에 보이는 활성 항목이 모두 mv에 들어 있는지로 계산한다.
+  // (검색어/items/disabled/선택 변경이 모두 같은 기준을 쓴다)
+  const allCheckEnabledItems = computed(() => filteredItems.value.filter((item) => !item.disabled));
+  const allCheck = computed({
+    get: () => {
+      const enabled = allCheckEnabledItems.value;
+      if (!enabled.length) return false;
+      return enabled.every((item) => mv.value.includes(item.value));
+    },
+    set: (value) => {
+      mv.value = value ? allCheckEnabledItems.value.map((item) => item.value) : [];
+    },
+  });
   const changeAllCheck = (isCheckBoxLabel) => {
+    // 체크박스는 v-model로 allCheck setter가 이미 적용된다. 라벨 클릭만 여기서 토글한다.
     if (!isCheckBoxLabel) {
       allCheck.value = !allCheck.value;
-    }
-    if (allCheck.value) {
-      mv.value = filteredItems.value.filter((item) => !item.disabled).map((item) => item.value);
-    } else {
-      mv.value = [];
     }
   };
   /**
@@ -536,8 +544,6 @@ export const useDropdown = (param) => {
       const idx = mv.value.indexOf(val);
       mv.value.splice(idx, 1);
     }
-    allCheck.value =
-      mv.value.length === filteredItems.value.filter((item) => !item.disabled).length;
     mv.value = [...mv.value];
     changeMv();
   };
@@ -556,12 +562,6 @@ export const useDropdown = (param) => {
     () => mv.value,
     (curr) => {
       if (props.multiple && props.checkable) {
-        if (curr.length === 0) {
-          allCheck.value = false;
-        } else {
-          allCheck.value =
-            curr.length === filteredItems.value.filter((item) => !item.disabled).length;
-        }
         changeDropboxPosition();
       }
     },
