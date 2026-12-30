@@ -118,7 +118,7 @@ export default class EvChartBrush {
   }
 
   setBrushXAndWidth(canvasPosInfo, offsetX = 0, isDebounce, mode) {
-    const { brushButtonWidth, brushCanvasWidth, axesXInterval, pixelRatio } = canvasPosInfo;
+    const { brushButtonWidth, brushCanvasWidth, axesXInterval } = canvasPosInfo;
 
     if (!isDebounce && this.debounceBrushIdx) {
       this.debounceBrushIdx.start = this.brushIdx.start;
@@ -129,7 +129,7 @@ export default class EvChartBrush {
     switch (mode) {
       case BRUSH_UPDATE_MODE.BUTTON.INCREASE:
       case BRUSH_UPDATE_MODE.BUTTON.DECREASE:
-        this.brushRectWidth = brushCanvasWidth * pixelRatio;
+        this.brushRectWidth = brushCanvasWidth;
 
         if (this.curBrushButtonType === BUTTON_TYPE.LEFT) {
           this.brushRectWidth = this.beforeBrushRectWidth
@@ -139,7 +139,7 @@ export default class EvChartBrush {
           if (this.brushRectWidth <= brushButtonWidth) {
             this.brushRectWidth = brushButtonWidth;
           } else {
-            this.brushRectX = offsetX * pixelRatio;
+            this.brushRectX = offsetX;
             this.beforeBrushRectX = this.brushRectX;
           }
         } else if (this.curBrushButtonType === BUTTON_TYPE.RIGHT) {
@@ -172,11 +172,10 @@ export default class EvChartBrush {
         break;
       default:
         if (!offsetX) {
-          this.brushRectX = brushIdx.start * axesXInterval * pixelRatio;
+          this.brushRectX = brushIdx.start * axesXInterval;
           this.brushRectWidth =
-            (brushCanvasWidth -
-              (this.labelEndIdx - (brushIdx.end - brushIdx.start)) * axesXInterval) *
-            pixelRatio;
+            brushCanvasWidth -
+            (this.labelEndIdx - (brushIdx.end - brushIdx.start)) * axesXInterval;
 
           this.beforeBrushRectX = this.brushRectX;
           this.beforeBrushRectWidth = this.brushRectWidth + this.brushRectX;
@@ -184,7 +183,7 @@ export default class EvChartBrush {
         break;
     }
 
-    const maxBrushCanvasWidth = brushCanvasWidth * pixelRatio;
+    const maxBrushCanvasWidth = brushCanvasWidth;
     const isButtonMode =
       mode === BRUSH_UPDATE_MODE.BUTTON.INCREASE || mode === BRUSH_UPDATE_MODE.BUTTON.DECREASE;
 
@@ -244,15 +243,18 @@ export default class EvChartBrush {
 
     ctx.clearRect(0, 0, brushCanvasWidth * pixelRatio, brushCanvasHeight * pixelRatio);
 
+    // 내부 좌표는 CSS px이므로 그릴 때만 배율을 적용한다.
+    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     ctx.fillStyle = fillColor;
     ctx.globalAlpha = opacity;
     ctx.fillRect(brushRectX, 0, brushRectWidth, brushRectHeight);
     ctx.fillRect(brushButtonLeftXPos, 0, brushButtonWidth, brushRectHeight);
     ctx.fillRect(brushButtonRightXPos - brushButtonWidth, 0, brushButtonWidth, brushRectHeight);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
 
     this.brushPosInfo = {
-      leftX: brushButtonLeftXPos / pixelRatio,
-      rightX: brushButtonRightXPos / pixelRatio,
+      leftX: brushButtonLeftXPos,
+      rightX: brushButtonRightXPos,
       buttonWidth: brushButtonWidth,
       axesXInterval,
       ...canvasPosInfo,
