@@ -19,12 +19,14 @@ export const useModel = () => {
     let dateTimeValue;
     if (props.mode === 'dateTime') {
       dateTimeValue = getChangedValueByTimeFormat(timeFormat, currValue);
-    } else if (props.modelValue.length) {
+    } else if (Array.isArray(currValue) && currValue.length) {
       const [fromTimeFormat, toTimeFormat] = timeFormat;
       dateTimeValue = [
         getChangedValueByTimeFormat(fromTimeFormat, currValue[0]),
         getChangedValueByTimeFormat(toTimeFormat, currValue[1]),
       ];
+    } else {
+      dateTimeValue = [];
     }
     return dateTimeValue;
   };

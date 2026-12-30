@@ -117,4 +117,37 @@ describe('EvDatePicker Component', () => {
       expect(EvDatePicker.props.placeholder.default).toBe('');
     });
   });
+  describe('dateTimeRange 빈 값과 timeFormat (#2392)', () => {
+    it('modelValue가 []이어도 렌더된다', () => {
+      const wrapper = mount(EvDatePicker, {
+        props: {
+          mode: 'dateTimeRange',
+          modelValue: [],
+          clearable: true,
+          options: { timeFormat: ['HH:mm:00', 'HH:mm:00'] },
+        },
+        ...globalConfig,
+      });
+
+      expect(wrapper.findAll('.ev-input').length).toBeGreaterThan(0);
+    });
+
+    it('값이 있을 때 clear를 누르면 []를 emit한다', async () => {
+      const wrapper = mount(EvDatePicker, {
+        props: {
+          mode: 'dateTimeRange',
+          modelValue: ['2026-12-01 09:00:00', '2026-12-02 10:00:00'],
+          clearable: true,
+          options: { timeFormat: ['HH:mm:00', 'HH:mm:00'] },
+        },
+        ...globalConfig,
+      });
+
+      await wrapper.find('.ev-input-suffix').trigger('click');
+
+      const emitted = wrapper.emitted('update:modelValue');
+      expect(emitted).toBeTruthy();
+      expect(emitted[emitted.length - 1][0]).toEqual([]);
+    });
+  });
 });
