@@ -72,6 +72,7 @@ import {
   computed,
   provide,
   triggerRef,
+  getCurrentInstance,
   onBeforeUpdate,
   nextTick,
   watch,
@@ -286,11 +287,20 @@ export default {
           mv.value = tabList.value[selectedIdx - 1].value;
         }
       }
-      tabList.value.splice(selectedIdx, 1);
+      const nextPanels = tabList.value.filter((_, idx) => idx !== selectedIdx);
+      const vnodeProps = getCurrentInstance()?.vnode.props ?? {};
+      const hasPanelsListener =
+        'onUpdate:panels' in vnodeProps || 'onUpdate:Panels' in vnodeProps;
+
+      emit('update:panels', nextPanels);
+      if (!hasPanelsListener) {
+        // v-model:panels 없이 :panels 만 넘기는 기존 사용법 지원
+        tabList.value.splice(selectedIdx, 1);
+        triggerRef(tabList);
+      }
       nextTick(() => {
         tabElValueList.splice(selectedIdx, 1);
       });
-      triggerRef(tabList);
     };
 
     /**

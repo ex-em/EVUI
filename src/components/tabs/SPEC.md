@@ -28,6 +28,7 @@
 
 - 탭 클릭 시 `update:modelValue`/`change` 를 emit 하고 해당 패널이 활성화된다.
 - `closable=true` 에서 탭 닫기 시 `panels` 에서 제거되고 `update:panels` 를 emit 한다.
+- `update:panels` 리스너가 없으면(`v-model:panels` 없이 `:panels` 만 넘기는 경우) 기존처럼 전달받은 배열을 직접 수정한다.
 - `draggable=true` 에서 탭 순서를 드래그로 바꾼다.
 - 탭이 래퍼를 넘치면 `has-scroll` 이 켜지고, 마운트 시점에 뷰포트 밖 탭이 선택돼 있으면 그 탭이 보이도록 스크롤된다 (`Tabs.spec.js`).
 - 스크롤 상태에서 `modelValue` 를 뷰포트 밖 탭으로 바꾸면 헤더가 좌/우로 따라 스크롤되고, 넘치지 않으면 `translateX` 는 0 을 유지한다 (`Tabs.spec.js`).
