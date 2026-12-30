@@ -9,7 +9,7 @@
 ## Features
 
 - **표시 제어**: `visible`(v-model, `update:visible`) 로 열기/닫기.
-- **크기/위치**: `width`(기본 50vw)·`height`(기본 50vh)·`minWidth`/`minHeight`(기본 150).
+- **크기/위치**: `width`(기본 50vw)·`height`(기본 50vh)·`minWidth`/`minHeight`(기본 150). 창이 열린 상태에서 `width`·`height`·`minWidth`·`minHeight`·`fullscreen` 이 바뀌면 즉시 반영하며, 사용자가 드래그·리사이즈한 위치와 크기는 버리고 새 prop 값을 따른다.
 - **드래그 이동**: `draggable`(기본 false) — 헤더 드래그로 이동. `mousedown`/`mousedown-mousemove`/`mousedown-mouseup` emit.
 - **리사이즈**: `resizable`(기본 false) — 모서리 드래그. `resize` emit.
 - **최대화/전체화면**: `maximizable`·`fullscreen`. `expand` emit.

@@ -172,6 +172,14 @@ const useModel = () => {
     },
   );
 
+  // 창이 열린 상태에서 크기·전체화면 prop이 바뀌면 즉시 반영한다.
+  watch(
+    () => [props.width, props.height, props.minWidth, props.minHeight, props.fullscreen],
+    () => {
+      setBasePosition();
+    },
+  );
+
   return {
     windowRef,
     headerRef,
@@ -599,6 +607,17 @@ const useMouseEvent = (param) => {
       if (!newVal) {
         initWindowInfo();
       }
+    },
+  );
+
+  // 크기·전체화면 prop이 바뀌면 사용자가 드래그·리사이즈한 크기를 버리고 새 prop을 따른다.
+  watch(
+    () => [props.width, props.height, props.minWidth, props.minHeight, props.fullscreen],
+    () => {
+      Object.keys(dragStyle).forEach((key) => {
+        delete dragStyle[key];
+      });
+      isFullExpandWindow.value = false;
     },
   );
 
