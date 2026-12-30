@@ -69,7 +69,7 @@ describe('LinearScale', () => {
         range: [0, 100],
         interval: 20,
       });
-      const result = scale.calculateSteps({ minValue: 10, maxValue: 90, maxSteps: 5 });
+      const result = scale.calculateSteps({ minValue: 0, maxValue: 100, maxSteps: 5 });
 
       expect(result).toEqual({
         steps: 5,
@@ -83,13 +83,41 @@ describe('LinearScale', () => {
       const scale = createScale({
         range: [0, 90],
       });
-      const result = scale.calculateSteps({ minValue: 10, maxValue: 70, maxSteps: 3 });
+      const result = scale.calculateSteps({ minValue: 0, maxValue: 90, maxSteps: 3 });
 
       expect(result).toEqual({
         steps: 3,
         interval: 30,
         graphMin: 0,
         graphMax: 90,
+      });
+    });
+
+    it('range의 두 값이 같아도 보정된 최댓값으로 축을 만든다', () => {
+      const scale = createScale({
+        range: [0, 0],
+      });
+      const result = scale.calculateSteps({ minValue: 0, maxValue: 1, maxSteps: 5 });
+
+      expect(result.graphMin).toBe(0);
+      expect(result.graphMax).toBe(1);
+      expect(result.steps).toBeGreaterThan(0);
+      expect(Number.isFinite(result.graphMin)).toBe(true);
+      expect(Number.isFinite(result.graphMax)).toBe(true);
+    });
+
+    it('스크롤바가 넘긴 범위를 this.range 대신 사용한다', () => {
+      const scale = createScale({
+        range: [0, 50],
+        interval: 10,
+      });
+      const result = scale.calculateSteps({ minValue: 30, maxValue: 80, maxSteps: 5 });
+
+      expect(result).toEqual({
+        steps: 5,
+        interval: 10,
+        graphMin: 30,
+        graphMax: 80,
       });
     });
 
@@ -112,7 +140,7 @@ describe('LinearScale', () => {
         fixedSteps: true,
       });
     
-      const result = scale.calculateSteps({ minValue: 1, maxValue: 9, maxSteps: 5 });
+      const result = scale.calculateSteps({ minValue: 0, maxValue: 10, maxSteps: 5 });
     
       expect(result).toEqual({
         steps: 3,
@@ -136,7 +164,7 @@ describe('LinearScale', () => {
         interval: 2,
       });
     
-      const result = scale.calculateSteps({ minValue: 1, maxValue: 9, maxSteps: 5 });
+      const result = scale.calculateSteps({ minValue: 0, maxValue: 10, maxSteps: 5 });
     
       expect(result).toEqual({
         steps: 5,
@@ -153,7 +181,7 @@ describe('LinearScale', () => {
         fixedSteps: false,
       });
     
-      const result = scale.calculateSteps({ minValue: 1, maxValue: 9, maxSteps: 5 });
+      const result = scale.calculateSteps({ minValue: 0, maxValue: 10, maxSteps: 5 });
     
       expect(result).toEqual({
         steps: 5,
@@ -207,7 +235,7 @@ describe('LinearScale', () => {
         interval: 50,
       });
     
-      const result = scale.calculateSteps({ minValue: -80, maxValue: 70, maxSteps: 10 });
+      const result = scale.calculateSteps({ minValue: -100, maxValue: 100, maxSteps: 10 });
     
       expect(result).toEqual({
         steps: 4,

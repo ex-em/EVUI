@@ -314,8 +314,10 @@ class LinearScale extends Scale {
       resolvedInterval > 0 &&
       Number.isFinite(resolvedInterval);
   
-    const userMin = hasUserRange ? +this.range[0] : null;
-    const userMax = hasUserRange ? +this.range[1] : null;
+    // Use the range passed by calculateScaleRange (scrollbar range and the equal min/max
+    // adjustment) instead of reading this.range again.
+    const userMin = hasUserRange ? +minValue : null;
+    const userMax = hasUserRange ? +maxValue : null;
   
     const EPS = 1e-10;
   
