@@ -39,7 +39,7 @@ export const useModel = () => {
         markVal = +keyList[ix];
         if (!isNaN(markVal)) {
           resultList.push({
-            posX: type === 'value' ? convertToPercent(markVal, props.max - props.min) : markVal,
+            posX: type === 'value' ? convertToPercent(markVal - props.min, props.max - props.min) : markVal,
             label: obj[markVal],
             style,
           });
@@ -138,15 +138,30 @@ export const useModel = () => {
   watch(
     () => props.modelValue,
     (curr, prev) => {
-      if (isNumber(curr) && curr >= 0 && !isEqual(curr, prev) && !state.dragging) {
-        setHandleValue(curr);
-        currentValue.value = curr;
+      if (isEqual(curr, prev) || state.dragging) {
+        return;
       }
+      const isNumberValue = isNumber(curr) && !isNaN(curr);
+      const isRangeValue = props.range && Array.isArray(curr);
+      if (!isNumberValue && !isRangeValue) {
+        return;
+      }
+      setHandleValue(curr);
+      currentValue.value = isRangeValue
+        ? [Math.min(state.leftValue, state.rightValue), Math.max(state.leftValue, state.rightValue)]
+        : state.rightValue;
     },
   );
   watch(
     () => props.step,
     () => {
+      setSliderValue(currentValue.value);
+    },
+  );
+  watch(
+    () => [props.min, props.max],
+    () => {
+      slider.valueRange = props.max - props.min;
       setSliderValue(currentValue.value);
     },
   );
