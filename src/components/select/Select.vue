@@ -145,7 +145,7 @@
               </div>
               <div ref="itemWrapper" class="ev-select-dropbox-list">
                 <template v-if="multiple">
-                  <ev-checkbox-group v-model="mv">
+                  <ev-checkbox-group :model-value="mv" @update:model-value="onGroupUpdate">
                     <ul v-if="filteredItems.length" class="ev-select-dropbox-ul">
                       <li
                         v-for="(item, idx) in filteredItems"
@@ -407,10 +407,16 @@ export default {
       teleportTarget,
     } = useDropdown({ mv, changeMv });
 
+    const onGroupUpdate = (value) => {
+      mv.value = value;
+      changeMv(value);
+    };
+
     return {
       hasMaxRows,
 
       mv,
+      onGroupUpdate,
       selectedModel,
       computedPlaceholder,
       isClearableIcon,

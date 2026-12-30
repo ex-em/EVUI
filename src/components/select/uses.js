@@ -63,25 +63,29 @@ export const useModel = () => {
   const isClearableIcon = computed(!props.multiple ? singleIci : multipleIci);
 
   /**
+   * 해당 컴포넌트의 v-model값이 변경(change)되는 이벤트
+   */
+  const changeMv = async (value) => {
+    await nextTick();
+    emit('change', value !== undefined ? value : mv.value);
+  };
+
+  /**
    * clearable모드일 때 [x] 아이콘 클릭 시 mv값을 초기화
    */
   const removeAllMv = () => {
     if (!props.disabled) {
+      let clearedValue;
       if (!props.multiple) {
-        mv.value = null;
+        clearedValue = null;
+        mv.value = clearedValue;
       } else {
         mv.value.splice(0);
-        mv.value = [...mv.value];
+        clearedValue = [...mv.value];
+        mv.value = clearedValue;
       }
+      changeMv(clearedValue);
     }
-  };
-
-  /**
-   * 해당 컴포넌트의 v-model값이 변경(change)되는 이벤트
-   */
-  const changeMv = async () => {
-    await nextTick();
-    emit('change', mv.value);
   };
 
   /**
@@ -504,11 +508,11 @@ export const useDropdown = (param) => {
     if (!isCheckBoxLabel) {
       allCheck.value = !allCheck.value;
     }
-    if (allCheck.value) {
-      mv.value = filteredItems.value.filter((item) => !item.disabled).map((item) => item.value);
-    } else {
-      mv.value = [];
-    }
+    const nextValue = allCheck.value
+      ? filteredItems.value.filter((item) => !item.disabled).map((item) => item.value)
+      : [];
+    mv.value = nextValue;
+    changeMv(nextValue);
   };
   /**
    * 항목 클릭하여 선택하는 이벤트
