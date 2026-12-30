@@ -75,6 +75,13 @@ export const useModel = () => {
   } else {
     currentValue = ref(isRangeMode ? [...props.modelValue] : props.modelValue);
   }
+  // 텍스트 입력 범위 모드에서는 두 입력칸을 항상 같은 두 칸 배열로 다룬다.
+  const isRangeTextInput =
+    props.enableTextInput && ['dateRange', 'dateTimeRange'].includes(props.mode);
+  if (isRangeTextInput) {
+    const base = Array.isArray(currentValue.value) ? currentValue.value : [];
+    currentValue.value = [base[0] ?? '', base[1] ?? ''];
+  }
 
   /**
    * Datepicker valid 체크
@@ -93,15 +100,38 @@ export const useModel = () => {
       return +date <= lastDateOfMonth && year >= new Date(0).getFullYear();
     };
 
+    const validateRange = (value) => {
+      const arr = Array.isArray(value) ? value : [];
+      const from = arr[0] ?? '';
+      const to = arr[1] ?? '';
+      const rule = props.mode === 'dateRange' ? dateRule : dateTimeRule;
+      const fromOk = !!from && rule(from) && checkValidDate(from);
+      const toOk = !!to && rule(to) && checkValidDate(to);
+      return { from, to, fromOk, toOk };
+    };
+
+    if (props.mode === 'dateRange' || props.mode === 'dateTimeRange') {
+      const { from, to, fromOk, toOk } = validateRange(curr);
+      // 시작일만 입력한 중간 상태는 emit하지 않고 입력칸 값을 유지한다.
+      if (fromOk && !to) {
+        currentValue.value = [from, ''];
+        return;
+      }
+      if (fromOk && toOk) {
+        mv.value = [from, to];
+        currentValue.value = [from, to];
+        return;
+      }
+      const prev = Array.isArray(mv.value) ? mv.value : [];
+      currentValue.value = [prev[0] ?? '', prev[1] ?? ''];
+      return;
+    }
+
     let isValid = true;
     if (props.mode === 'date') {
       isValid = dateRule(curr) && checkValidDate(curr);
     } else if (props.mode === 'dateTime') {
       isValid = dateTimeRule(curr) && checkValidDate(curr);
-    } else if (props.mode === 'dateRange') {
-      isValid = curr.every((value) => dateRule(value) && checkValidDate(value));
-    } else if (props.mode === 'dateTimeRange') {
-      isValid = curr.every((value) => dateTimeRule(value) && checkValidDate(value));
     }
 
     if (isValid) {

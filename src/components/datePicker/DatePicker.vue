@@ -85,18 +85,16 @@
             @keydown.enter.prevent="validateValue(currentValue)"
             @change="validateValue(currentValue)"
           />
-          <template v-if="currentValue[currentValue.length - 1]">
-            <div class="ev-date-picker-range-separator">
-              <span class="ev-tag-name"> ~ </span>
-            </div>
-            <input
-              v-model.trim="currentValue[currentValue.length - 1]"
-              type="text"
-              class="ev-date-picker-range-input"
-              @keydown.enter.prevent="validateValue(currentValue)"
-              @change="validateValue(currentValue)"
-            />
-          </template>
+          <div class="ev-date-picker-range-separator">
+            <span class="ev-tag-name"> ~ </span>
+          </div>
+          <input
+            v-model.trim="currentValue[1]"
+            type="text"
+            class="ev-date-picker-range-input"
+            @keydown.enter.prevent="validateValue(currentValue)"
+            @change="validateValue(currentValue)"
+          />
         </div>
       </template>
       <template v-if="$props.clearable">
