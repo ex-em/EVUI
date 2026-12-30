@@ -1359,8 +1359,11 @@ export const useEvent = (param) => {
    * @param currValue
    */
   const checkDisabledDate = (currValue) => {
-    const isRangeMode = ['dateRange', 'dateMulti', 'dateTimeRange'].includes(props.mode);
     const disabledDate = props.options.disabledDate;
+    if (props.mode === 'dateMulti') {
+      return currValue.some((value) => disabledDate && disabledDate(new Date(value)));
+    }
+    const isRangeMode = ['dateRange', 'dateTimeRange'].includes(props.mode);
     if (isRangeMode) {
       const [fromDate, toDate] = selectedValue.value;
       let [disabledFromDate, disabledToDate] = [disabledDate, disabledDate];
@@ -1388,8 +1391,6 @@ export const useEvent = (param) => {
       ) {
         return true;
       }
-    } else if (props.mode === 'dateMulti') {
-      return currValue.some((value) => disabledDate && disabledDate(new Date(value)));
     } else if (disabledDate && disabledDate(new Date(currValue))) {
       return true;
     }
@@ -1407,8 +1408,12 @@ export const useEvent = (param) => {
       const isRangeMode = ['dateRange', 'dateMulti', 'dateTimeRange'].includes(props.mode);
       selectedValue.value = isRangeMode ? [...curr] : curr;
 
-      if (props.mode === 'dateRange') {
+      if (props.mode === 'dateRange' || props.mode === 'dateMulti') {
         updateCalendarPage(curr);
+        if (!curr?.length) {
+          setCalendarDate('main');
+          setCalendarDate('expanded');
+        }
       } else if (props.mode.includes('Time')) {
         let updateValue = [];
         if (props.mode === 'dateTime') {
@@ -1417,6 +1422,10 @@ export const useEvent = (param) => {
           updateValue = curr;
         }
         updateCalendarPage(updateValue);
+        if (!updateValue.length) {
+          setCalendarDate('main');
+          setCalendarDate('expanded');
+        }
         setHmsTime();
       } else if (props.mode === 'date') {
         updateCalendarPage([curr]);
