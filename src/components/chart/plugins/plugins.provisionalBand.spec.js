@@ -659,6 +659,23 @@ describe('drawProvisionalBand', () => {
     expect(ctx.fillRect).toHaveBeenCalledWith(startX, 20, 1100 - startX, 400);
   });
 
+  it('combo line 은 range/스크롤바로 일부만 보일 때 보이는 라벨 수로 슬롯을 나눈다', () => {
+    const ctx = createCtx();
+    // 12개 중 4~9만 보이는 윈도우(minIndex 4, maxIndex 9): 보이는 라벨 6개
+    createChart({
+      seriesList: { s1: createSeries(LINE_MINUTES, { combo: true }) },
+      axesSteps: {
+        x: [{ graphMin: at(0), graphMax: at(70), minIndex: 4, maxIndex: 9 }],
+        y: [{ graphMin: 0, graphMax: 2 }],
+      },
+    }).drawProvisionalBand(ctx);
+
+    // 콤보 라인은 한 슬롯 줄인 폭과 반 슬롯 오른쪽 시작점을 쓴다. 슬롯 = 1000/6
+    const slot = 1000 / 6;
+    const startX = pxOf(55, { xArea: 1000 - slot, xsp: 100 + slot / 2 });
+    expect(ctx.fillRect).toHaveBeenCalledWith(startX, 20, 1100 - startX, 400);
+  });
+
   it('slot bar 는 마지막 막대 슬롯을 칠한다', () => {
     const ctx = createCtx();
     createChart({ type: 'bar' }).drawProvisionalBand(ctx);

@@ -1,4 +1,5 @@
 import { defaultsDeep, isNil, isUndefined } from 'lodash-es';
+import { truthyNumber } from '@/common/utils';
 import { COLOR, LINE_OPTION } from '../helpers/helpers.constant';
 import Util from '../helpers/helpers.util';
 import Canvas from '../helpers/helpers.canvas';
@@ -114,7 +115,13 @@ class Line {
     const yArea = chartRect.chartHeight - (labelOffset.top + labelOffset.bottom);
 
     if (this.combo) {
-      barAreaByCombo = xArea / (this.data.length || 1);
+      // 막대(element.bar)는 화면에 보이는 라벨 수(가시 윈도우)로 한 칸 폭을 나눈다.
+      // range/스크롤바로 일부만 보일 때 전체 데이터 수로 나누면 점이 막대 중앙에서 벗어난다.
+      const visibleCount =
+        truthyNumber(minmaxX.minIndex) && truthyNumber(minmaxX.maxIndex)
+          ? minmaxX.maxIndex - minmaxX.minIndex + 1
+          : this.data.length || 1;
+      barAreaByCombo = xArea / (visibleCount || 1);
       xArea -= barAreaByCombo;
       this.size.comboOffset = barAreaByCombo;
     }
@@ -290,7 +297,12 @@ class Line {
     const yArea = chartRect.chartHeight - (labelOffset.top + labelOffset.bottom);
 
     if (this.combo) {
-      barAreaByCombo = xArea / (this.data.length || 1);
+      // computeGeometry 와 같은 가시 윈도우 기준으로 한 칸 폭을 구한다.
+      const visibleCount =
+        truthyNumber(minmaxX.minIndex) && truthyNumber(minmaxX.maxIndex)
+          ? minmaxX.maxIndex - minmaxX.minIndex + 1
+          : this.data.length || 1;
+      barAreaByCombo = xArea / (visibleCount || 1);
       xArea -= barAreaByCombo;
       this.size.comboOffset = barAreaByCombo;
     }

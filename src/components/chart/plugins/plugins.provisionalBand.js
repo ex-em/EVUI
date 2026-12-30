@@ -398,7 +398,12 @@ const modules = {
         }
       }
       // combo line 은 막대 슬롯 중앙에 점을 찍도록 폭을 한 슬롯 줄이고 반 슬롯 오른쪽에서 시작한다(element.line).
-      const comboSlot = series.combo ? plotWidth / (series.data.length || 1) : 0;
+      // 막대와 같이 가시 윈도우의 라벨 수로 슬롯을 나눈다(range/스크롤바로 일부만 볼 때).
+      const visibleCount =
+        truthyNumber(axis.minIndex) && truthyNumber(axis.maxIndex)
+          ? axis.maxIndex - axis.minIndex + 1
+          : series.data.length || 1;
+      const comboSlot = series.combo ? plotWidth / (visibleCount || 1) : 0;
       return getTimeRegion({
         curX: point.curX,
         prevX,

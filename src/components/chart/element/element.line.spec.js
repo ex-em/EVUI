@@ -712,6 +712,35 @@ describe('element.line 기하/래스터 분리 (computeGeometry ↔ draw)', () =
     return line;
   };
 
+  it('combo 라인은 range/스크롤바로 일부만 보일 때 보이는 라벨 수로 칸 폭을 나눈다', () => {
+    const data = Array.from({ length: 12 }, (_, i) => ({ x: i, y: i, o: i }));
+    const line = makeLine(data);
+    line.combo = true;
+    const param = {
+      ...baseParam(null),
+      axesSteps: {
+        x: [{ graphMin: 4, graphMax: 9, minIndex: 4, maxIndex: 9 }],
+        y: [{ graphMin: 0, graphMax: 12 }],
+      },
+    };
+    line.computeGeometry(param);
+
+    // xArea 100, 보이는 라벨 6개 → 한 칸 100/6
+    expect(line.size.comboOffset).toBeCloseTo(100 / 6, 5);
+    // 첫 보이는 점(x=4)은 첫 칸 중앙, 마지막 점(x=9)은 마지막 칸 중앙(막대 중심)에 온다.
+    const slot = 100 / 6;
+    const xScale = (100 - slot) / 5;
+    // 픽셀 반올림/aliasPixel(0.5px) 차이만 허용한다.
+    expect(Math.abs(data[4].xp - slot / 2)).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(data[9].xp - (slot / 2 + 5 * xScale))).toBeLessThanOrEqual(1.5);
+
+    // draw(래스터)도 같은 값을 쓴다
+    const drawLine = makeLine(data.map((d) => ({ ...d })));
+    drawLine.combo = true;
+    drawLine.draw({ ...param, ctx: makeCtx() });
+    expect(drawLine.size.comboOffset).toBeCloseTo(100 / 6, 5);
+  });
+
   it('computeGeometry 단독으로 hit-test용 xp/yp 가 채워진다 (canvas 그리기 없이)', () => {
     const data = [
       { x: 0, y: 0, o: 0 },
