@@ -726,6 +726,7 @@ const useEscCloseAndFocusable = ({ closeWin, windowRef }) => {
       closeWin,
       elem: windowRef.value,
       escClose: props.escClose,
+      isModal: props.isModal,
     });
     return windowSequence;
   };
@@ -767,11 +768,13 @@ const useEscCloseAndFocusable = ({ closeWin, windowRef }) => {
   // escClose 관련 로직 끝
 
   // focusable 관련 로직 시작
-  const setZIndexToWindow = ({ elem, zIndex }) => {
+  const setZIndexToWindow = ({ elem, zIndex, isModal = props.isModal }) => {
     // 모달인 경우에는 dim layer도 같이 z-index 높여준다.
-    if (props.isModal) {
-      const dimLayerElem = elem.parentElement.getElementsByClassName('ev-window-dim-layer')[0];
-      dimLayerElem.style.zIndex = zIndex;
+    if (isModal) {
+      const dimLayerElem = elem.parentElement?.getElementsByClassName('ev-window-dim-layer')[0];
+      if (dimLayerElem) {
+        dimLayerElem.style.zIndex = zIndex;
+      }
     }
 
     elem.style.zIndex = zIndex;
@@ -805,7 +808,7 @@ const useEscCloseAndFocusable = ({ closeWin, windowRef }) => {
         if (sameAsCurrent(activeWindow)) return;
 
         const prevZIndex = zIndexService.getPrevFrom(interval++);
-        setZIndexToWindow({ elem: activeWindow.elem, zIndex: prevZIndex });
+        setZIndexToWindow({ elem: activeWindow.elem, zIndex: prevZIndex, isModal: activeWindow.isModal });
       });
 
       // 가장 상단으로 와야하는 현재 Window의 z-index 값을 최대로
@@ -818,7 +821,7 @@ const useEscCloseAndFocusable = ({ closeWin, windowRef }) => {
         if (sameAsCurrent(activeWindow)) return;
 
         const nextZIndex = zIndexService.getNext();
-        setZIndexToWindow({ elem: activeWindow.elem, zIndex: nextZIndex });
+        setZIndexToWindow({ elem: activeWindow.elem, zIndex: nextZIndex, isModal: activeWindow.isModal });
       });
 
       // 가장 상단으로 와야하는 현재 Window의 z-index 값을 최대로
