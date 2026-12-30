@@ -323,11 +323,10 @@ chart.core.js (createAxes / getAxesRange / calculateSteps / drawAxis / drawPlotP
 - 구현 선택(chart.core.js `createAxes`): `linear` → LinearScale, `time` →
   `axis.categoryMode ? TimeCategoryScale : TimeScale`, `log` → LogarithmicScale(options
   미전달), `step` → StepScale. labels 는 heatMap 이면 `data.labels[dir]`, 그 외 `data.labels`.
-- 모든 concrete 스케일이 `calculateSteps` 를 오버라이드한다. base Scale 의 `calculateSteps` 는
-  `this.getInterval` 을 호출하지만 base 에 `getInterval` 정의가 없어, 현재 chart.core 가
-  생성하는 어떤 인스턴스에서도 base 구현이 실행되는 경로가 없다.
-  [NEEDS CLARIFICATION: base Scale.calculateSteps 는 레거시 잔존 코드인가, 외부(플러그인 등)
-  호출을 위한 계약인가?]
+- base `Scale` 은 `calculateSteps` 를 정의하지 않는다. 모든 concrete 스케일(Linear/Logarithmic/
+  Time/TimeCategory/Step)이 각자 `calculateSteps` 를 구현하고, chart.core 는 생성한 축 인스턴스의
+  구현을 호출한다. base 에 남아 있던 구현은 base 에 없는 `getInterval` 을 호출해 어떤 인스턴스에서도
+  실행될 수 없는 잔존 코드여서 제거했다.
 
 ## File Structure
 

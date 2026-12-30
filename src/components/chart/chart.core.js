@@ -222,9 +222,12 @@ class EvChart {
     this.chartRect = this.getChartRect();
   }
 
-  drawSyncedIndicator({ horizontal, label, mousePosition }) {
-    this.drawSyncedIndicator({ horizontal, label, mousePosition });
-  }
+  /**
+   * 그룹 hover 인디케이터. 실제 구현은 생성자에서 인스턴스에 합성되는 Tooltip mixin
+   * (plugins.tooltip.js)이 shadow 한다. Tooltip 을 합성하지 않는 brush 차트에서는
+   * 그릴 인디케이터가 없으므로 아무 것도 하지 않는다(자기 재귀 방지).
+   */
+  drawSyncedIndicator() {}
 
   adjustXAndYAxisWidth() {
     const getNotFormattedLabels = (axesSteps, axisType, axis) => {

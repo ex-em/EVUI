@@ -115,7 +115,7 @@ EXEM EVUI의 Canvas 기반 차트 컴포넌트(`<ev-chart>`)를 제공한다. li
 
 - **ChartShell vs RenderCore**: RenderCore 단계는 DOM/listener 접근 없이 주입된 bufferCtx·pixelRatio 로만 동작해 worker 재사용이 가능하다. ChartShell 은 window pixelRatio 읽기, scrollbar DOM 배치, listener 호출, overlay transform 을 소유한다.
 - **blit 상태**: series별 ping-pong 레이어 Map(`pointsLayers`: sId→{a,b,actx,bctx,cur}), baseline 유효성(`pointsLayerValid`), 시프트 잔차(`_blitCarry`), 레이어 스탬프(`_pointsLayerStamp`), hit-test 지연 재계산 플래그(`_hitCoordsDirty` → `ensureHitCoordsFresh`).
-- **주의(프로토타입 shadow)**: chart.core.js 의 클래스 메서드 `drawSyncedIndicator` 는 자기 자신을 호출하는 형태지만, 비-brush 차트에서는 생성자에서 인스턴스에 합성된 Tooltip mixin 의 동명 메서드(plugins.tooltip.js)가 shadow 하여 그 구현이 실행된다. [NEEDS CLARIFICATION: brush 차트(Tooltip 미합성)에서 이 메서드가 호출되면 자기 재귀가 되는데, 호출 경로가 실제로 차단되는지(그룹 hover 는 비-brush 만 대상) 의도 확인 필요]
+- **drawSyncedIndicator 프로토타입 shadow**: 비-brush 차트에서는 생성자에서 인스턴스에 합성된 Tooltip mixin 의 동명 메서드(plugins.tooltip.js)가 클래스 메서드를 shadow 해 실제 인디케이터를 그린다. Tooltip 을 합성하지 않는 brush 차트에서 호출돼도 자기 재귀가 되지 않도록, chart.core.js 의 클래스 메서드는 아무 것도 하지 않는 no-op 이다.
 
 ## File Structure
 
