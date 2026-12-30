@@ -1359,6 +1359,9 @@ export const useEvent = (param) => {
    * @param currValue
    */
   const checkDisabledDate = (currValue) => {
+    if (currValue === null || currValue === undefined) {
+      return false;
+    }
     const isRangeMode = ['dateRange', 'dateMulti', 'dateTimeRange'].includes(props.mode);
     const disabledDate = props.options.disabledDate;
     if (isRangeMode) {
@@ -1399,12 +1402,17 @@ export const useEvent = (param) => {
   watch(
     () => props.modelValue,
     (curr) => {
+      const isRangeMode = ['dateRange', 'dateMulti', 'dateTimeRange'].includes(props.mode);
+      if (curr === null || curr === undefined) {
+        selectedValue.value = isRangeMode ? [] : curr;
+        return;
+      }
+
       if (checkDisabledDate(curr)) {
         emit('update:modelValue', selectedValue.value);
         return;
       }
 
-      const isRangeMode = ['dateRange', 'dateMulti', 'dateTimeRange'].includes(props.mode);
       selectedValue.value = isRangeMode ? [...curr] : curr;
 
       if (props.mode === 'dateRange') {

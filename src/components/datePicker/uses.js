@@ -19,7 +19,7 @@ export const useModel = () => {
     let dateTimeValue;
     if (props.mode === 'dateTime') {
       dateTimeValue = getChangedValueByTimeFormat(timeFormat, currValue);
-    } else if (props.modelValue.length) {
+    } else if (Array.isArray(props.modelValue) && props.modelValue.length) {
       const [fromTimeFormat, toTimeFormat] = timeFormat;
       dateTimeValue = [
         getChangedValueByTimeFormat(fromTimeFormat, currValue[0]),
@@ -73,7 +73,9 @@ export const useModel = () => {
       currentValue = ref(props.modelValue);
     }
   } else {
-    currentValue = ref(isRangeMode ? [...props.modelValue] : props.modelValue);
+    currentValue = ref(
+      isRangeMode ? [...(Array.isArray(props.modelValue) ? props.modelValue : [])] : props.modelValue ?? '',
+    );
   }
 
   /**
@@ -435,18 +437,22 @@ export const useShortcuts = (param) => {
       if (
         props.mode === 'dateMulti' &&
         props?.options?.multiType === 'date' &&
-        props?.options?.multiDayLimit > curr.length
+        props?.options?.multiDayLimit > (curr?.length ?? 0)
       ) {
         return;
       } else if (props.mode === 'dateRange' || props.mode === 'dateTimeRange') {
-        currentValue.value = [...curr];
+        currentValue.value = Array.isArray(curr) ? [...curr] : [];
         return;
       } else if (props.mode === 'dateTime') {
+        if (!curr) {
+          currentValue.value = '';
+          return;
+        }
         currentValue.value = curr;
         return;
       }
 
-      currentValue.value = curr;
+      currentValue.value = curr ?? '';
       clickOutsideDropbox();
     },
   );
