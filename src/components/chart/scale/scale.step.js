@@ -435,7 +435,10 @@ class StepScale extends Scale {
         startPoint,
         endPoint,
         chartRect,
-        aliasPixel: Util.aliasPixel(ctx.lineWidth),
+        // labelStyle.show: false 면 ctx.lineWidth 가 설정되지 않아 aliasPixel 이 NaN 이 된다.
+        aliasPixel: Util.aliasPixel(this.axisLineWidth ?? 1),
+        minIndex: stepInfo.minIndex,
+        maxIndex: stepInfo.maxIndex,
       };
     }
   }
@@ -459,13 +462,19 @@ class StepScale extends Scale {
     const labelDraws = [];
 
     const labels = this.labels;
-    const { aPos, startPoint, endPoint, chartRect, aliasPixel } = this._plotGeom;
+    const { aPos, startPoint, endPoint, chartRect, aliasPixel, minIndex, maxIndex } =
+      this._plotGeom;
     const padding = aliasPixel + 1;
     const minX = aPos.x1 + padding;
     const maxX = aPos.x2;
     const minY = aPos.y1 + padding;
     const maxY = aPos.y2;
-    const labelGap = (endPoint - startPoint) / (this.labelStyle.show ? labels.length : 1);
+    // 막대 칸은 화면에 보이는 라벨 수(minIndex..maxIndex)로 나눈다(labelStyle.show 여부와 무관).
+    const hasWindow = truthyNumber(minIndex) && truthyNumber(maxIndex);
+    const startIndex = hasWindow ? minIndex : 0;
+    const endIndex = hasWindow ? maxIndex : labels.length - 1;
+    const visibleCount = Math.max(1, endIndex - startIndex + 1);
+    const labelGap = (endPoint - startPoint) / visibleCount;
     // 경계 위치(fromPos 등)는 padding 없이 aPos 기준이고 Math.round 로 반올림하므로, 라벨 영역
     // 판정도 aPos 와 그 반올림값을 모두 포함하는 영역으로 한다.
     // (minX/minY 는 그리기용으로 padding 만큼 안쪽이라 from: 0 라벨이 뒤집어도 판정에 실패했고,
@@ -487,9 +496,17 @@ class StepScale extends Scale {
       }
 
       const mergedPlotBandOpt = defaultsDeep({}, plotBand, PLOT_BAND_OPTION);
-      const { from = 0, to = labels.length, label: labelOpt, border } = mergedPlotBandOpt;
-      const fromPos = Math.round(startPoint + labelGap * from);
-      const toPos = Math.round(startPoint + labelGap * to);
+      const { label: labelOpt, border } = mergedPlotBandOpt;
+      const rawFrom = mergedPlotBandOpt.from ?? 0;
+      const rawTo = mergedPlotBandOpt.to ?? labels.length;
+      // from/to 는 라벨 인덱스다. 가시 윈도우 밖은 자르고, 완전히 밖이면 그리지 않는다.
+      const from = Math.max(rawFrom, startIndex);
+      const to = Math.min(rawTo, endIndex + 1);
+      if (to <= from) {
+        return;
+      }
+      const fromPos = Math.round(startPoint + labelGap * (from - startIndex));
+      const toPos = Math.round(startPoint + labelGap * (to - startIndex));
 
       this.drawPlotBandParts(plan, mergedPlotBandOpt, () => {
         if (this.type === 'x') {
@@ -511,7 +528,11 @@ class StepScale extends Scale {
 
       const mergedPlotLineOpt = defaultsDeep({}, plotLine, PLOT_LINE_OPTION);
       const { value, label: labelOpt } = mergedPlotLineOpt;
-      const dataPos = Math.round(startPoint + labelGap * value) + labelGap / 2;
+      // 화면 밖 라벨의 plotLine 은 그리지 않는다.
+      if (value < startIndex || value > endIndex) {
+        return;
+      }
+      const dataPos = Math.round(startPoint + labelGap * (value - startIndex)) + labelGap / 2;
 
       if (plan.line) {
         this.setPlotLineStyle(mergedPlotLineOpt);
