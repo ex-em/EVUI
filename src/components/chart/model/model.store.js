@@ -1755,22 +1755,18 @@ const modules = {
               }
             }
 
-            const isExistGrp = this.seriesList[key].isExistGrp;
-            const maxXisNegative = minmax.x[axisX].max < 0;
-
-            if (isExistGrp && maxXisNegative) {
-              minmax.x[axisX].max = smm.maxX;
-              minmax.x[axisX].maxSID = key;
-            } else if (!minmax.x[axisX].max || smm.maxX >= minmax.x[axisX].max) {
+            if (
+              smm.maxX !== null &&
+              (minmax.x[axisX].max === null || smm.maxX >= minmax.x[axisX].max)
+            ) {
               minmax.x[axisX].max = smm.maxX;
               minmax.x[axisX].maxSID = key;
             }
 
-            const maxYisNegative = minmax.y[axisY].max < 0;
-            if (isExistGrp && maxYisNegative) {
-              minmax.y[axisY].max = smm.maxY;
-              minmax.y[axisY].maxSID = key;
-            } else if (!minmax.y[axisY].max || smm.maxY >= minmax.y[axisY].max) {
+            if (
+              smm.maxY !== null &&
+              (minmax.y[axisY].max === null || smm.maxY >= minmax.y[axisY].max)
+            ) {
               minmax.y[axisY].max = smm.maxY;
               minmax.y[axisY].maxSID = key;
             }
