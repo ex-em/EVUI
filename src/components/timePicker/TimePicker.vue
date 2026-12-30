@@ -11,11 +11,12 @@
         class="ev-time-picker-wrapper"
       >
         <input
-          v-model="time[0]"
+          :value="inputStart"
           class="ev-input"
           :disabled="disabled"
           :readonly="readonly"
           :placeholder="placeholders[0]"
+          @input="onInputStart"
           @focus="focusInputStartTime"
           @blur="blurInputStartTime"
           @change="changeStartTime"
@@ -39,11 +40,12 @@
         class="ev-time-picker-wrapper"
       >
         <input
-          v-model="time[1]"
+          :value="inputEnd"
           class="ev-input"
           :disabled="disabled"
           :readonly="readonly"
           :placeholder="placeholders[1]"
+          @input="onInputEnd"
           @focus="focusInputEndTime"
           @blur="blurInputEndTime"
           @change="changeEndTime"
@@ -68,11 +70,12 @@
         class="ev-time-picker-wrapper"
       >
         <input
-          v-model="time"
+          :value="inputSingle"
           class="ev-input"
           :disabled="disabled"
           :readonly="readonly"
           :placeholder="typeof placeholder === 'string' ? placeholder : 'Enter time'"
+          @input="onInputSingle"
           @focus="focusInputTime"
           @blur="blurInputTime"
           @change="changeTime"
@@ -90,7 +93,22 @@
 </template>
 
 <script>
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
+
+const TIME_REGEX = /^(0[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$/;
+
+const normalizeRange = (value) => {
+  if (Array.isArray(value)) {
+    return [value[0] == null ? '' : `${value[0]}`, value[1] == null ? '' : `${value[1]}`];
+  }
+  return ['', ''];
+};
+
+const normalizeSingle = (value) => {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number') return `${value}`;
+  return '';
+};
 
 export default {
   name: 'EvTimePicker',
@@ -99,7 +117,7 @@ export default {
       type: [Array, String],
       default: '',
       validator: (time) => {
-        const timeRegexExp = /^(0[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$/;
+        const timeRegexExp = TIME_REGEX;
         if (Array.isArray(time) && (!timeRegexExp.test(time[0]) || !timeRegexExp.test(time[1]))) {
           // range mode
           console.warn('[EVUI][TimePicker] Please check the time format in the Timepicker.');
@@ -142,22 +160,6 @@ export default {
     change: null,
   },
   setup(props, { emit }) {
-    const time = computed({
-      get: () => props.modelValue,
-      set: (value) => {
-        if (props.type === 'range') {
-          if (Array.isArray(value)) {
-            const startTime = value[0] > value[1] ? '00:00' : value[0];
-            const endTime = startTime.value > value[1] ? '23:59' : value[1];
-
-            emit('update:modelValue', [startTime, endTime]);
-          }
-        } else {
-          emit('update:modelValue', value);
-        }
-      },
-    }); // <string | string[]>
-
     const placeholders = computed(() => {
       const defaultValue = ['start time', 'end time'];
       if (Array.isArray(props.placeholder)) {
@@ -170,9 +172,17 @@ export default {
       return defaultValue;
     });
 
+    // Local input text. The prop array is never mutated: range values are
+    // always emitted as a new array.
+    const initialRange = normalizeRange(props.modelValue);
+    const inputStart = ref(initialRange[0]);
+    const inputEnd = ref(initialRange[1]);
+    const inputSingle = ref(normalizeSingle(props.modelValue));
+
+    // The most recent value that came from the parent (or a valid emit).
     const previousValue = ref(
-      Array.isArray(time.value) ? [`${time.value[0]}`, `${time.value[1]}`] : `${time.value}`,
-    ); // <string | string[]>
+      Array.isArray(props.modelValue) ? [...initialRange] : normalizeSingle(props.modelValue),
+    );
 
     const isWrongType = reactive({
       single: false,
@@ -180,34 +190,51 @@ export default {
       rangeEnd: false,
     });
 
-    const validTimeExp = (timeExp) => {
-      const timeRegexExp = /^(0[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$/;
-      return timeRegexExp.test(timeExp);
+    const resetErrors = () => {
+      isWrongType.single = false;
+      isWrongType.rangeStart = false;
+      isWrongType.rangeEnd = false;
     };
 
-    const setValidStartTime = () => {
-      if (!Array.isArray(time.value)) return;
-      if (!validTimeExp(time.value[0])) {
-        time.value[0] = previousValue.value[0];
-      }
-      if (time.value[1] && time.value[0] > time.value[1]) {
-        time.value[0] = time.value[1];
-      }
-      previousValue.value[0] = time.value[0];
-    };
-
-    const setValidEndTime = () => {
-      if (!Array.isArray(time.value)) return;
-      if (!validTimeExp(time.value[1])) {
-        time.value[1] = previousValue.value[1];
-      }
-      if (time.value[0] && time.value[0] > time.value[1]) {
-        time.value[1] = previousValue.value[1];
-        if (time.value[0] > previousValue.value[1]) {
-          time.value[1] = time.value[0];
+    watch(
+      () => props.modelValue,
+      (value) => {
+        if (props.type === 'range') {
+          const range = normalizeRange(value);
+          inputStart.value = range[0];
+          inputEnd.value = range[1];
+          previousValue.value = [...range];
+        } else {
+          const single = normalizeSingle(value);
+          inputSingle.value = single;
+          previousValue.value = single;
         }
-      }
-      previousValue.value[1] = time.value[1];
+        resetErrors();
+      },
+      { deep: true },
+    );
+
+    const validTimeExp = (timeExp) => TIME_REGEX.test(timeExp);
+
+    const emitRange = (nextStart, nextEnd) => {
+      const prev = Array.isArray(previousValue.value) ? previousValue.value : ['', ''];
+      const changed = nextStart !== prev[0] || nextEnd !== prev[1];
+      const next = [nextStart, nextEnd];
+      previousValue.value = [...next];
+      if (changed) emit('update:modelValue', next);
+      return next;
+    };
+
+    const onInputStart = (e) => {
+      inputStart.value = e.target.value;
+    };
+
+    const onInputEnd = (e) => {
+      inputEnd.value = e.target.value;
+    };
+
+    const onInputSingle = (e) => {
+      inputSingle.value = e.target.value;
     };
 
     // startTime event for range type
@@ -220,14 +247,34 @@ export default {
     };
 
     const changeStartTime = (e) => {
-      setValidStartTime();
+      if (props.disabled || props.readonly) {
+        inputStart.value = previousValue.value[0] ?? '';
+        return;
+      }
+      const prev = Array.isArray(previousValue.value) ? previousValue.value : ['', ''];
+      const prevStart = prev[0];
+      const end = inputEnd.value;
+      let nextStart = validTimeExp(inputStart.value) ? inputStart.value : prevStart;
+
+      if (nextStart && end && nextStart > end) {
+        // A range must keep start before end: go back to the previous start.
+        nextStart = prevStart;
+        // If the previous start is also later than end, use end (API docs).
+        if (prevStart && prevStart > end) nextStart = end;
+      }
+
+      inputStart.value = nextStart;
       isWrongType.rangeStart = false;
-      emit('change', e, time.value);
+      inputEnd.value = end;
+      const next = emitRange(nextStart, end);
+      emit('change', e, next);
     };
 
     const clearStartTime = () => {
-      time.value[0] = '';
-      isWrongType.rangeStart = true;
+      if (props.disabled || props.readonly) return;
+      inputStart.value = '';
+      isWrongType.rangeStart = false;
+      emitRange('', inputEnd.value);
     };
 
     // endTime event for range type
@@ -240,14 +287,33 @@ export default {
     };
 
     const changeEndTime = (e) => {
-      setValidEndTime();
+      if (props.disabled || props.readonly) {
+        inputEnd.value = previousValue.value[1] ?? '';
+        return;
+      }
+      const prev = Array.isArray(previousValue.value) ? previousValue.value : ['', ''];
+      const prevEnd = prev[1];
+      const start = inputStart.value;
+      let nextEnd = validTimeExp(inputEnd.value) ? inputEnd.value : prevEnd;
+
+      if (start && nextEnd && start > nextEnd) {
+        // A range must keep start before end: go back to the previous end.
+        nextEnd = prevEnd;
+        // If the previous end is also earlier than start, use start.
+        if (prevEnd && start > prevEnd) nextEnd = start;
+      }
+
+      inputEnd.value = nextEnd;
       isWrongType.rangeEnd = false;
-      emit('change', e, time.value);
+      const next = emitRange(start, nextEnd);
+      emit('change', e, next);
     };
 
     const clearEndTime = () => {
-      time.value[1] = '';
-      isWrongType.rangeEnd = true;
+      if (props.disabled || props.readonly) return;
+      inputEnd.value = '';
+      isWrongType.rangeEnd = false;
+      emitRange(inputStart.value, '');
     };
 
     // event for single type
@@ -260,24 +326,47 @@ export default {
     };
 
     const changeTime = (e) => {
-      if (!validTimeExp(time.value)) {
-        time.value = previousValue.value;
-      } else {
-        previousValue.value = time.value;
+      if (props.disabled || props.readonly) {
+        inputSingle.value = previousValue.value;
+        return;
       }
-
-      isWrongType.single = !validTimeExp(time.value);
-
-      emit('change', e, time.value);
+      const raw = inputSingle.value;
+      if (raw === '') {
+        inputSingle.value = '';
+        previousValue.value = '';
+        isWrongType.single = false;
+        emit('update:modelValue', '');
+        emit('change', e, '');
+        return;
+      }
+      if (!validTimeExp(raw)) {
+        // Revert to the latest parent value; no error border, and change
+        // carries the recovered value.
+        const recovered = previousValue.value;
+        inputSingle.value = recovered;
+        isWrongType.single = false;
+        emit('change', e, recovered);
+        return;
+      }
+      inputSingle.value = raw;
+      previousValue.value = raw;
+      isWrongType.single = false;
+      emit('update:modelValue', raw);
+      emit('change', e, raw);
     };
 
     const clearContents = () => {
-      time.value = '';
-      isWrongType.single = true;
+      if (props.disabled || props.readonly) return;
+      inputSingle.value = '';
+      previousValue.value = '';
+      isWrongType.single = false;
+      emit('update:modelValue', '');
     };
 
     return {
-      time,
+      inputSingle,
+      inputStart,
+      inputEnd,
       isWrongType,
       previousValue,
       clearContents,
@@ -286,6 +375,9 @@ export default {
       focusInputTime,
       blurInputTime,
       changeTime,
+      onInputSingle,
+      onInputStart,
+      onInputEnd,
       focusInputStartTime,
       blurInputStartTime,
       changeStartTime,
