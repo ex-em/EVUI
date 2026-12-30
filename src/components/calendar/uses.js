@@ -1211,7 +1211,7 @@ export const useEvent = (param) => {
     const getTimeValueByType = () => {
       let targetTimeValue;
       if (timeType === 'hour') {
-        targetTimeValue = `${lpadToTwoDigits(clickedNum)}:00:00'`;
+        targetTimeValue = `${lpadToTwoDigits(clickedNum)}:00:00`;
       } else if (timeType === 'min') {
         targetTimeValue = `00:${lpadToTwoDigits(clickedNum)}:00`;
       } else if (timeType === 'sec') {

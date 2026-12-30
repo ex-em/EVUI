@@ -118,4 +118,28 @@ describe('EvCalendar Component', () => {
       expect(EvCalendar.props.dayOfTheWeekNotation.default).toBe('abbrUpperName');
     });
   });
+  describe('dateTimeRange 빈 값에서 시(hour) 선택 (#2393)', () => {
+    it('HOUR를 먼저 클릭하면 따옴표 없는 날짜/시각을 emit한다', async () => {
+      const wrapper = mount(EvCalendar, {
+        props: {
+          mode: 'dateTimeRange',
+          modelValue: [],
+          options: { timeFormat: ['HH:mm:ss', 'HH:mm:ss'] },
+        },
+      });
+
+      const hourTable = wrapper.findAll('.ev-calendar-time-table')[0];
+      await hourTable.find('.ev-calendar-time-td').trigger('click');
+
+      const emitted = wrapper.emitted('update:modelValue');
+      expect(emitted).toBeTruthy();
+      const value = emitted[emitted.length - 1][0];
+      expect(Array.isArray(value)).toBe(true);
+      expect(value).toHaveLength(2);
+      value.forEach((v) => {
+        expect(v).not.toContain("'");
+        expect(v).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+      });
+    });
+  });
 });
