@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { nextTick } from 'vue';
+import { flushPromises } from '@vue/test-utils';
 import { mount } from '@vue/test-utils';
 import EvDatePicker from './DatePicker.vue';
 
@@ -115,6 +117,27 @@ describe('EvDatePicker Component', () => {
 
     it('기본 placeholder는 빈 문자열이다', () => {
       expect(EvDatePicker.props.placeholder.default).toBe('');
+    });
+  });
+
+  describe('dateMulti 태그 삭제 (#2410)', () => {
+    it('드롭다운이 닫힌 상태에서 태그를 지워도 예외가 나지 않고 값을 지운다', async () => {
+      const wrapper = mount(EvDatePicker, {
+        props: {
+          modelValue: ['2026-12-10', '2026-12-20'],
+          mode: 'dateMulti',
+          options: { multiType: 'date', multiDayLimit: 5 },
+        },
+        ...globalConfig,
+      });
+
+      await wrapper.findAll('.ev-tag-suffix-close')[0].trigger('click');
+      await nextTick();
+      await flushPromises();
+
+      const emitted = wrapper.emitted('update:modelValue');
+      expect(emitted).toBeTruthy();
+      expect(emitted.at(-1)).toEqual([['2026-12-20']]);
     });
   });
 });

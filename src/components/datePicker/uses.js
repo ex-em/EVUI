@@ -182,8 +182,9 @@ export const useDropdown = () => {
    */
   const changeDropboxPosition = async () => {
     await nextTick();
-    const datePickerRect = datePickerWrapper.value?.getBoundingClientRect();
-    const dropboxRect = dropbox.value?.getBoundingClientRect();
+    if (!datePickerWrapper.value || !dropbox.value) return;
+    const datePickerRect = datePickerWrapper.value.getBoundingClientRect();
+    const dropboxRect = dropbox.value.getBoundingClientRect();
     const datePickerHeight = datePickerRect.height;
     const datePickerY = datePickerRect.y;
     const datePickerX = datePickerRect.x;
