@@ -25,7 +25,7 @@
           {{ message }}
         </p>
       </div>
-      <span v-if="showClose" class="ev-notification-close" @click="closeMsg">
+      <span v-if="showClose" class="ev-notification-close" @click.stop="closeMsg">
         <i class="ev-icon-close" />
       </span>
     </div>
@@ -94,10 +94,7 @@ export default {
       clearTimeout(state.timer);
       state.timer = null;
     };
-    const clickMsg = (e) => {
-      if (e.target.className === 'ev-notification-close') {
-        return;
-      }
+    const clickMsg = () => {
       if (props.onClick) {
         props.onClick();
       }

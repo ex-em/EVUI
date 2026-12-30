@@ -101,6 +101,32 @@ describe('EvNotification Component', () => {
 
       expect(onClose).toHaveBeenCalled();
     });
+
+    it('닫기 아이콘을 누르면 onClose만 호출되고 onClick은 호출되지 않는다', async () => {
+      const onClose = vi.fn();
+      const onClick = vi.fn();
+      const wrapper = mount(EvNotification, {
+        props: { message: '알림', showClose: true, onClose, onClick },
+      });
+
+      await wrapper.find('.ev-notification-close i').trigger('click');
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it('본문을 누르면 onClick만 호출되고 onClose는 호출되지 않는다', async () => {
+      const onClose = vi.fn();
+      const onClick = vi.fn();
+      const wrapper = mount(EvNotification, {
+        props: { message: '알림 본문', showClose: true, onClose, onClick },
+      });
+
+      await wrapper.find('.ev-notification-content').trigger('click');
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
+    });
   });
 
   describe('기본값', () => {
