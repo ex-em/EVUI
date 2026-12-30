@@ -425,3 +425,73 @@ describe('element.tip drawTips — 가시 윈도우 통합', () => {
     expect(arg.value).toBe(50);
   });
 });
+
+// #2434: 가시 인덱스 window(axis range/scrollbar) 기준 tip 위치·가시성
+describe('element.tip — visible index window (#2434)', () => {
+  it('time category 축 + scrollbar: 타임스탬프 scrollbar.range 대신 axis minIndex/maxIndex 를 쓴다', () => {
+    const ctx = createCtx();
+    Object.assign(ctx, {
+      axesSteps: {
+        x: [{ graphMin: 1000, graphMax: 2000, minIndex: 3, maxIndex: 6 }],
+        y: [{ graphMin: 0, graphMax: 100 }],
+      },
+      scrollbar: { x: { use: true, range: [1000, 2000] }, y: {} },
+    });
+    const series = buildSeries({
+      type: 'bar',
+      size: { w: 10, h: 0, cat: 20, cPad: 0, bar: 10, ix: 0, bPad: 0 },
+      minMax: { maxDomain: 4, maxDomainIndex: 4, maxX: 4, maxY: 50 },
+    });
+
+    const inside = ctx.calculateTipInfo(series, 'max', { index: 4, value: 50 });
+    expect(inside).not.toBe(false);
+    expect(inside.dp).not.toBe(null);
+    // window 시작(3)을 빼고 화면 인덱스 1 로 계산: xsp(0) + 20*1 - bar(10) + halfBar(5) = 15
+    expect(inside.dp).toBe(15);
+
+    // window 밖 인덱스는 tip 을 그리지 않는다.
+    expect(ctx.calculateTipInfo(series, 'max', { index: 2, value: 50 })).toBe(false);
+  });
+
+  it('drawLabelTipForHeatMap: 보이는 구간만 그리고 화면 인덱스로 위치를 계산한다', () => {
+    const showTip = vi.fn();
+    const ctx = Object.create(modules);
+    Object.assign(ctx, {
+      options: { horizontal: false, selectLabel: { use: true } },
+      chartRect: { x1: 0, x2: 100, y1: 0, y2: 100, chartWidth: 100, chartHeight: 100 },
+      labelOffset: { left: 0, right: 0, top: 0, bottom: 0 },
+      axesX: [{ labels: Array.from({ length: 12 }, (_, i) => `L${i}`), units: { rectStart: 'x1', rectEnd: 'x2' } }],
+      axesY: [{ units: { rectEnd: 'y2' } }],
+      axesSteps: { x: [{ minIndex: 3, maxIndex: 6 }], y: [{}] },
+      defaultSelectInfo: { dataIndex: [4, 2] },
+      showTip,
+    });
+
+    ctx.drawLabelTipForHeatMap({});
+
+    // L2 는 window [3,6] 밖 → L4 하나만 그린다.
+    expect(showTip).toHaveBeenCalledTimes(1);
+    // labelGap = 100 / 4 = 25, 화면 인덱스 4-3=1 → center 25, +12.5
+    expect(showTip.mock.calls[0][0].x).toBe(37.5);
+  });
+
+  it('drawLabelTipForHeatMap: window 가 없으면 전체 라벨 기준으로 그린다(회귀 가드)', () => {
+    const showTip = vi.fn();
+    const ctx = Object.create(modules);
+    Object.assign(ctx, {
+      options: { horizontal: false, selectLabel: { use: true } },
+      chartRect: { x1: 0, x2: 100, y1: 0, y2: 100, chartWidth: 100, chartHeight: 100 },
+      labelOffset: { left: 0, right: 0, top: 0, bottom: 0 },
+      axesX: [{ labels: ['A', 'B', 'C', 'D'], units: { rectStart: 'x1', rectEnd: 'x2' } }],
+      axesY: [{ units: { rectEnd: 'y2' } }],
+      axesSteps: { x: [{ minIndex: 0, maxIndex: 3 }], y: [{}] },
+      defaultSelectInfo: { dataIndex: [1] },
+      showTip,
+    });
+
+    ctx.drawLabelTipForHeatMap({});
+
+    expect(showTip).toHaveBeenCalledTimes(1);
+    expect(showTip.mock.calls[0][0].x).toBe(37.5);
+  });
+});

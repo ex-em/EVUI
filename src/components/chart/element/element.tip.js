@@ -259,22 +259,23 @@ const modules = {
     let dp;
 
     if (type === 'bar') {
-      const scrollbarOpt = isHorizontal ? this.scrollbar.y : this.scrollbar.x;
-      if (scrollbarOpt?.use) {
-        const [min, max] = scrollbarOpt?.range ?? [];
-        if (ldata >= min && ldata <= max) {
-          ldata -= min ?? 0;
+      // axis range와 scrollbar 를 모두 반영한 가시 인덱스 window(step/timeCategory scale)를
+      // 우선한다. time 축의 scrollbar.range 는 라벨 인덱스가 아니라 타임스탬프라서
+      // scrollbar.range 를 ldata(인덱스)와 비교하면 항상 범위 밖이 된다.
+      const dirSteps = isHorizontal ? graphY : graphX;
+      const { minIndex, maxIndex } = dirSteps ?? {};
+      if (Number.isFinite(minIndex) && Number.isFinite(maxIndex)) {
+        if (ldata >= minIndex && ldata <= maxIndex) {
+          ldata -= minIndex;
         } else {
           return false;
         }
       } else {
-        // axis range가 가시 인덱스 window를 지정한 경우(step/timeCategory scale 등).
-        // bar는 size.cat이 visibleCount 기준이라 ldata도 가시 시작 인덱스를 기준으로 보정해야 한다.
-        const dirSteps = isHorizontal ? graphY : graphX;
-        const { minIndex, maxIndex } = dirSteps ?? {};
-        if (Number.isFinite(minIndex) && Number.isFinite(maxIndex)) {
-          if (ldata >= minIndex && ldata <= maxIndex) {
-            ldata -= minIndex;
+        const scrollbarOpt = isHorizontal ? this.scrollbar.y : this.scrollbar.x;
+        if (scrollbarOpt?.use) {
+          const [min, max] = scrollbarOpt?.range ?? [];
+          if (ldata >= min && ldata <= max) {
+            ldata -= min ?? 0;
           } else {
             return false;
           }
@@ -417,25 +418,23 @@ const modules = {
 
       if (labelAxes.labels) {
         let labelCount = labelAxes.labels.length;
-        if (scrollbarOpt?.use) {
+        // axis range와 scrollbar 를 모두 반영한 가시 인덱스 window(step/timeCategory scale).
+        const stepInfo = isHorizontal ? this.axesSteps.y[0] : this.axesSteps.x[0];
+        if (
+          Number.isFinite(stepInfo?.minIndex)
+          && Number.isFinite(stepInfo?.maxIndex)
+          && stepInfo.minIndex <= stepInfo.maxIndex
+        ) {
+          startIndex = stepInfo.minIndex;
+          endIndex = stepInfo.maxIndex;
+          labelCount = endIndex - startIndex + 1;
+        } else if (scrollbarOpt?.use) {
           const { range, interval, type } = scrollbarOpt;
           const [min, max] = range ?? [];
           if (truthyNumber(min) && truthyNumber(max)) {
             labelCount = Math.floor((+max - +min) / interval) + 1;
             startIndex = type === 'step' ? min : labelAxes.labels.findIndex((v) => v === +min);
             endIndex = type === 'step' ? max : labelAxes.labels.findIndex((v) => v === +max);
-          } else {
-            // axis range가 가시 인덱스 window를 지정한 경우 동일하게 화면 인덱스로 보정.
-            const stepInfo = isHorizontal ? this.axesSteps.y[0] : this.axesSteps.x[0];
-            if (
-              Number.isFinite(stepInfo?.minIndex)
-              && Number.isFinite(stepInfo?.maxIndex)
-              && stepInfo.minIndex < stepInfo.maxIndex
-            ) {
-              startIndex = stepInfo.minIndex;
-              endIndex = stepInfo.maxIndex;
-              labelCount = endIndex - startIndex + 1;
-            }
           }
         }
 
@@ -554,14 +553,26 @@ const modules = {
       const labelAxes = isHorizontal ? this.axesY[0] : this.axesX[0];
       const labelStartPoint = aPos[labelAxes.units.rectStart];
       const labelEndPoint = aPos[labelAxes.units.rectEnd];
-      const labelGap = (labelEndPoint - labelStartPoint) / labelAxes.labels.length;
+      const stepInfo = isHorizontal ? this.axesSteps?.y?.[0] : this.axesSteps?.x?.[0];
+      const hasWindow =
+        Number.isFinite(stepInfo?.minIndex)
+        && Number.isFinite(stepInfo?.maxIndex)
+        && stepInfo.minIndex <= stepInfo.maxIndex;
+      const startIndex = hasWindow ? stepInfo.minIndex : 0;
+      const endIndex = hasWindow ? stepInfo.maxIndex : labelAxes.labels.length - 1;
+      const labelCount = Math.max(1, endIndex - startIndex + 1);
+      const labelGap = (labelEndPoint - labelStartPoint) / labelCount;
 
       const valueAxes = isHorizontal ? this.axesX[0] : this.axesY[0];
       const offset = 6 * (isHorizontal ? 1 : -1);
       const gp = aPos[valueAxes.units.rectEnd] + offset;
 
       dataIndex?.forEach((index) => {
-        const labelCenter = Math.round(labelStartPoint + labelGap * index);
+        // 화면 밖 라벨의 tip 은 그리지 않는다.
+        if (index < startIndex || index > endIndex) {
+          return;
+        }
+        const labelCenter = Math.round(labelStartPoint + labelGap * (index - startIndex));
         const dp = labelCenter + labelGap / 2;
 
         this.showTip({
