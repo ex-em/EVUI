@@ -383,7 +383,7 @@ class Scale {
 
     if (this.labelStyle?.show) {
       const distance = endPoint - startPoint;
-      const labelGap = distance / steps;
+      const labelGap = axisMax === axisMin ? distance / steps : distance / (axisMax - axisMin);
       const ticks = [];
       const size = stepInfo.interval;
       let labelCenter = null;
@@ -405,7 +405,14 @@ class Scale {
 
       let labelText;
       for (let ix = 0; ix <= steps; ix++) {
-        labelCenter = Math.round(offsetStartPoint + labelGap * ix);
+        ticks[ix] = axisMinForLabel + ix * stepValue;
+        // Place each tick at the position of its value so an axis whose span is not a
+        // multiple of interval does not draw labels away from their grid lines.
+        labelCenter = Math.round(
+          axisMax === axisMin
+            ? offsetStartPoint + labelGap * ix
+            : offsetStartPoint + labelGap * (ticks[ix] - axisMin),
+        );
 
         if (
           labelCenter <= endPoint ||
@@ -414,7 +421,6 @@ class Scale {
           dataLabels.length === steps + 1
         ) {
           ctx.beginPath();
-          ticks[ix] = axisMinForLabel + ix * stepValue;
 
           const isZeroLine = ticks[ix] === 0;
           if (isZeroLine && this.zeroLineColor) {
