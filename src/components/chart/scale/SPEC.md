@@ -175,6 +175,7 @@ axis 옵션의 `type`(`linear`/`time`/`log`/`step`)과 `categoryMode` 로 구현
   미지정 시 `ceil((max−min)/maxSteps)`. `calculateSteps` 는 `rawInterval` 을 보존하고
   graphMax 는 `min(increase, maxValue)`, steps 는 `round(graphRange/interval)+1`(oriSteps 로
   보존), maxSteps 초과 시 interval ×2 확장. maxValue===1 이면 0.2/5 특례.
+- **categoryMode plot**: `drawPlots` 오버라이드 — 라벨 하나가 막대 칸 하나이므로 시간 값을 `timestampToCellPosition` 으로 칸 좌표로 바꿔 그린다. plotLine 은 그 시각 라벨 칸 중앙, plotBand 는 from~to 라벨 칸 전체(경계는 `minIndex`~`maxIndex+1` 로 clamp)에 그린다. 화면 밖 plotLine 은 그리지 않고, from/to 생략 시 보이는 전체 칸을 덮는다.
 - **category draw**: `categoryMode && !alignToGridLine` 이면 startPoint 를
   `ceil(graphGap/2)−2` 만큼 밀어 라벨을 셀 중앙에 둔다. 표시 라벨 수가 2 이하면 첫/마지막만
   표시(`count = max(1, oriSteps−1)`), 그 외 `count = round(oriSteps/steps)` 간격으로 표시.

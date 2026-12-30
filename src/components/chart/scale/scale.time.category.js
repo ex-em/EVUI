@@ -1,5 +1,7 @@
 import dayjs from 'dayjs';
-import { TIME_INTERVALS } from '../helpers/helpers.constant';
+import { defaultsDeep } from 'lodash-es';
+import { TIME_INTERVALS, PLOT_BAND_OPTION, PLOT_LINE_OPTION } from '../helpers/helpers.constant';
+import { truthyNumber } from '@/common/utils';
 import Scale from './scale';
 import Util from '../helpers/helpers.util';
 
@@ -394,6 +396,197 @@ class TimeCategoryScale extends Scale {
     }
 
     ctx.closePath();
+
+    // plot 은 drawPlots 로 분리 — geometry 만 캐시 (chart.core.drawPlotPass 가 below/above 두 번 호출)
+    if (this.plotBands?.length || this.plotLines?.length) {
+      this._plotGeom = {
+        aPos,
+        startPoint: aPos[this.units.rectStart],
+        endPoint: aPos[this.units.rectEnd],
+        chartRect,
+        aliasPixel: Util.aliasPixel(this.axisLineWidth ?? 1),
+        minIndex: stepInfo.minIndex,
+        maxIndex: stepInfo.maxIndex,
+      };
+    }
+  }
+
+  /**
+   * Convert a timestamp to a continuous cell coordinate.
+   * Cell k (label k) spans [k, k + 1] and its center is k + 0.5.
+   * Values between labels are interpolated linearly; values outside the labels are extrapolated.
+   * @param {number} value timestamp (or dayjs/Date coercible to number)
+   * @returns {number|null} cell coordinate or null if unavailable
+   */
+  timestampToCellPosition(value) {
+    const labels = this.labels;
+    if (!labels?.length) {
+      return null;
+    }
+
+    const t = Number(value);
+    if (!Number.isFinite(t)) {
+      return null;
+    }
+
+    const times = labels.map(label => Number(label));
+    if (!times.every(Number.isFinite)) {
+      return null;
+    }
+
+    const count = times.length;
+    if (count === 1) {
+      return 0.5 + (t - times[0]);
+    }
+
+    if (t <= times[0]) {
+      const span = times[1] - times[0] || 1;
+      return 0.5 + ((t - times[0]) / span);
+    }
+
+    for (let i = 0; i < count - 1; i += 1) {
+      if (t <= times[i + 1]) {
+        const span = times[i + 1] - times[i] || 1;
+        return i + 0.5 + ((t - times[i]) / span);
+      }
+    }
+
+    const span = times[count - 1] - times[count - 2] || 1;
+    return count - 0.5 + ((t - times[count - 1]) / span);
+  }
+
+  /**
+   * plotLine/plotBand/label 그리기. draw() 가 캐시한 _plotGeom 으로 그린다.
+   * categoryMode time 축은 라벨 하나가 막대 칸 하나이므로, 시간 값을 칸 좌표로 변환해
+   * 막대와 같은 칸 경계/중앙에 plotLine·plotBand 를 그린다(StepScale index 기반 plot 과 동일).
+   * @param {{pass?: 'below'|'above', layer?: object}} [opt]  미지정이면 모든 요소·라벨을 즉시 그린다
+   *
+   * @returns {Function[]} 호출부가 모든 축의 band/line 뒤에 실행할 라벨 그리기 job
+   */
+  drawPlots(opt) {
+    const labelJobs = [];
+    if (!(this.plotBands?.length || this.plotLines?.length) || !this._plotGeom) {
+      return labelJobs;
+    }
+
+    const plan = this.getPlotDrawPlan(opt);
+    const labelDraws = [];
+    const labels = this.labels ?? [];
+
+    const { aPos, startPoint, endPoint, chartRect, aliasPixel, minIndex, maxIndex } =
+      this._plotGeom;
+    const padding = aliasPixel + 1;
+    const minX = aPos.x1 + padding;
+    const maxX = aPos.x2;
+    const minY = aPos.y1 + padding;
+    const maxY = aPos.y2;
+    const hasWindow = truthyNumber(minIndex) && truthyNumber(maxIndex) && maxIndex >= minIndex;
+    const startIndex = hasWindow ? minIndex : 0;
+    const endIndex = hasWindow ? maxIndex : labels.length - 1;
+    const visibleCount = Math.max(1, endIndex - startIndex + 1);
+    const labelGap = (endPoint - startPoint) / visibleCount;
+    const minCell = startIndex;
+    const maxCell = endIndex + 1;
+    const toPixel = cellPos => startPoint + labelGap * (cellPos - startIndex);
+    const fitArea = {
+      minX: Math.min(aPos.x1, Math.round(aPos.x1)),
+      maxX: Math.max(aPos.x2, Math.round(aPos.x2)),
+      minY: Math.min(aPos.y1, Math.round(aPos.y1)),
+      maxY: Math.max(aPos.y2, Math.round(aPos.y2)),
+    };
+    const bounds = { minX, maxX, minY, maxY, fitArea };
+    if (plan.label !== 'skip') {
+      this.plotLabelHitRegions = [];
+    }
+
+    this.plotBands?.forEach((plotBand) => {
+      const mergedPlotBandOpt = defaultsDeep({}, plotBand, PLOT_BAND_OPTION);
+      const { from: userFrom, to: userTo, label: labelOpt, border } = mergedPlotBandOpt;
+      const hasFrom = !Util.isNullOrUndefined(userFrom);
+      const hasTo = !Util.isNullOrUndefined(userTo);
+
+      let fromCell;
+      if (hasFrom) {
+        const pos = this.timestampToCellPosition(userFrom);
+        if (pos === null) {
+          return;
+        }
+        fromCell = pos - 0.5;
+      } else {
+        fromCell = minCell;
+      }
+
+      let toCell;
+      if (hasTo) {
+        const pos = this.timestampToCellPosition(userTo);
+        if (pos === null) {
+          return;
+        }
+        toCell = pos + 0.5;
+      } else {
+        toCell = maxCell;
+      }
+
+      const clamped = {
+        from: hasFrom && fromCell < minCell,
+        to: hasTo && toCell > maxCell,
+      };
+      fromCell = Math.max(minCell, Math.min(maxCell, fromCell));
+      toCell = Math.max(minCell, Math.min(maxCell, toCell));
+
+      const fromPos = Math.round(toPixel(fromCell));
+      const toPos = Math.round(toPixel(toCell));
+      const labelFrom = hasFrom ? userFrom : labels[startIndex];
+      const labelTo = hasTo ? userTo : labels[endIndex];
+
+      this.drawPlotBandParts(plan, mergedPlotBandOpt, () => {
+        if (this.type === 'x') {
+          this.drawXPlotBand(fromPos, toPos, minX, maxX, minY, maxY, border, plan);
+        } else {
+          this.drawYPlotBand(fromPos, toPos, minX, maxX, minY, maxY, border, plan);
+        }
+      });
+
+      labelDraws.push(() => {
+        this.drawPlotBandLabel(fromPos, toPos, labelOpt, bounds, chartRect, labelFrom, labelTo, clamped);
+      });
+    });
+
+    this.plotLines?.forEach((plotLine) => {
+      const mergedPlotLineOpt = defaultsDeep({}, plotLine, PLOT_LINE_OPTION);
+      const { value, label: labelOpt } = mergedPlotLineOpt;
+      const cellPos = this.timestampToCellPosition(value);
+      if (cellPos === null) {
+        return;
+      }
+
+      const dataPos = Math.round(toPixel(cellPos));
+      const outside = this.type === 'x'
+        ? dataPos < minX || dataPos > maxX
+        : dataPos < minY || dataPos > maxY;
+      if (outside) {
+        return;
+      }
+
+      if (plan.line) {
+        this.setPlotLineStyle(mergedPlotLineOpt);
+        if (this.type === 'x') {
+          this.drawXPlotLine(dataPos, minX, maxX, minY, maxY);
+        } else {
+          this.drawYPlotLine(dataPos, minX, maxX, minY, maxY);
+        }
+      }
+
+      labelDraws.push(() => {
+        this.drawPlotLineLabel(dataPos, labelOpt, bounds, chartRect, value);
+      });
+    });
+
+    if (labelDraws.length) {
+      this.runPlotLabel(plan, labelJobs, () => this.drawPlotLabelsTogether(labelDraws));
+    }
+
+    return labelJobs;
   }
 }
 

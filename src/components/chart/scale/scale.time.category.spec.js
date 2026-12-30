@@ -443,3 +443,133 @@ describe('TimeCategoryScale', () => {
     });
   });
 });
+
+// ─────────────────────────────────────────────────
+describe('TimeCategoryScale - categoryMode plotLine/plotBand', () => {
+  const t0 = dayjs('2026-01-01 00:00:00').valueOf();
+  const labels = Array.from({ length: 10 }, (_, i) => t0 + i * HOUR);
+  const rect = { x1: 0, x2: 600, y1: 0, y2: 300 };
+  const off = { left: 100, right: 50, top: 20, bottom: 80 };
+
+  const makePlotScale = overrides => createDrawableScale({ labels, ...overrides });
+
+  const makeStepInfo = (over = {}) => ({
+    steps: 10,
+    oriSteps: 10,
+    rawInterval: HOUR,
+    graphMin: t0,
+    graphMax: t0 + 9 * HOUR,
+    minIndex: 0,
+    maxIndex: 9,
+    ...over,
+  });
+
+  const capture = (scale) => {
+    const out = { lines: [], bands: [], lineLabels: [], bandLabels: [] };
+    scale.setPlotLineStyle = vi.fn();
+    scale.setPlotBandStyle = vi.fn();
+    scale.drawXPlotLine = vi.fn((...args) => out.lines.push(args));
+    scale.drawYPlotLine = vi.fn((...args) => out.lines.push(args));
+    scale.drawXPlotBand = vi.fn((...args) => out.bands.push(args));
+    scale.drawYPlotBand = vi.fn((...args) => out.bands.push(args));
+    scale.drawPlotLineLabel = vi.fn((...args) => out.lineLabels.push(args));
+    scale.drawPlotBandLabel = vi.fn((...args) => out.bandLabels.push(args));
+    scale.drawPlotLabelsTogether = vi.fn();
+    return out;
+  };
+
+  it('plotLine 은 시각의 칸 중앙에, plotBand 는 from~to 칸에 맞게 그려진다', () => {
+    const scale = makePlotScale({
+      plotLines: [{ value: labels[3] }],
+      plotBands: [{ from: labels[2], to: labels[4] }],
+    });
+    const out = capture(scale);
+
+    scale.draw(rect, off, makeStepInfo(), null, null);
+    scale.drawPlots();
+
+    // aPos x 100~550, 10칸 → 칸 폭 45. labels[3] 은 3번째 칸 중앙
+    expect(out.lines).toHaveLength(1);
+    expect(out.lines[0][0]).toBe(Math.round(100 + 45 * 3.5));
+    // from 2 ~ to 4 는 2·3·4번째 칸: 100 + 45*2 ~ 100 + 45*5
+    expect(out.bands).toHaveLength(1);
+    expect(out.bands[0][0]).toBe(100 + 45 * 2);
+    expect(out.bands[0][1]).toBe(100 + 45 * 5);
+  });
+
+  it('range 로 일부만 보일 때 보이는 칸 기준으로 그리고 화면 밖 plotLine 은 생략한다', () => {
+    const scale = makePlotScale({
+      plotLines: [{ value: labels[1] }, { value: labels[5] }],
+      plotBands: [{ from: labels[3], to: labels[6] }],
+    });
+    const out = capture(scale);
+
+    scale.draw(
+      rect,
+      off,
+      makeStepInfo({
+        steps: 4,
+        oriSteps: 4,
+        graphMin: labels[4],
+        graphMax: labels[7],
+        minIndex: 4,
+        maxIndex: 7,
+      }),
+      null,
+      null,
+    );
+    scale.drawPlots();
+
+    // 보이는 4칸(4~7) → 칸 폭 450/4 = 112.5. labels[5] 는 두 번째 칸 중앙
+    expect(out.lines).toHaveLength(1);
+    expect(out.lines[0][0]).toBe(Math.round(100 + 112.5 * 1.5));
+    // from 은 보이는 시작(4)으로 잘리고 to 6 까지: 100 ~ 100 + 112.5*3
+    expect(out.bands).toHaveLength(1);
+    expect(out.bands[0][0]).toBe(100);
+    expect(out.bands[0][1]).toBe(Math.round(100 + 112.5 * 3));
+  });
+
+  it('from/to 를 생략한 plotBand 는 보이는 전체 칸을 덮는다', () => {
+    const scale = makePlotScale({
+      plotBands: [{ label: { show: false } }],
+    });
+    const out = capture(scale);
+
+    scale.draw(
+      rect,
+      off,
+      makeStepInfo({
+        steps: 4,
+        oriSteps: 4,
+        graphMin: labels[4],
+        graphMax: labels[7],
+        minIndex: 4,
+        maxIndex: 7,
+      }),
+      null,
+      null,
+    );
+    scale.drawPlots();
+
+    expect(out.bands).toHaveLength(1);
+    expect(out.bands[0][0]).toBe(100);
+    expect(out.bands[0][1]).toBe(550);
+  });
+
+  it('세로(y) category 축에서도 plotLine 이 칸 중앙에 그려진다', () => {
+    const scale = makePlotScale({
+      type: 'y',
+      position: 'left',
+      units: AXIS_UNITS.y,
+      plotLines: [{ value: labels[2] }],
+    });
+    const out = capture(scale);
+
+    scale.draw(rect, off, makeStepInfo(), null, null);
+    scale.drawPlots();
+
+    // aPos y 20~220, start y2=220, end y1=20, 10칸 → 칸 폭 -20. labels[2] 중앙
+    expect(out.lines).toHaveLength(1);
+    expect(out.lines[0][0]).toBe(Math.round(220 - 20 * 2.5));
+  });
+});
