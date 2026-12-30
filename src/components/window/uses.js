@@ -11,6 +11,25 @@ import {
 
 // 세로 스크롤 너비
 const getVScrollWidth = () => window.innerWidth - document.documentElement.clientWidth;
+
+// 열려 있는 hideScroll 창의 수. 창을 함께 닫거나 언마운트해도 잠금이 남지 않게 한다.
+let scrollLockCount = 0;
+const acquireScrollLock = () => {
+  if (scrollLockCount === 0) {
+    const scrollWidth = getVScrollWidth();
+    document.body.style.paddingRight = `${scrollWidth}px`;
+    document.body.classList.add('ev-window-scroll-lock');
+  }
+  scrollLockCount += 1;
+};
+const releaseScrollLock = () => {
+  if (scrollLockCount === 0) return;
+  scrollLockCount -= 1;
+  if (scrollLockCount === 0) {
+    document.body.style.removeProperty('padding-right');
+    document.body.classList.remove('ev-window-scroll-lock');
+  }
+};
 // 가로 스크롤 너비
 // const getHScrollWidth = () => window.innerHeight - document.documentElement.clientHeight;
 
@@ -137,24 +156,18 @@ const useModel = () => {
     emit('update:visible', false);
   };
 
+  let scrollLocked = false;
   const changeBodyCls = (isVisible) => {
-    const hideScrollWindowCnt = root?.getElementsByClassName('scroll-lock')?.length;
-    const bodyElem = document.body;
+    if (!props.hideScroll) return;
 
-    if (isVisible) {
-      // window open
-      if (props.hideScroll) {
-        // hideScroll 시, body 우측 padding 추가 & overflow hidden class 추가
-        if (!hideScrollWindowCnt) {
-          const scrollWidth = getVScrollWidth();
-          bodyElem.style.paddingRight = `${scrollWidth}px`;
-        }
-        bodyElem.classList.add('ev-window-scroll-lock');
-      }
-    } else if (props.hideScroll && hideScrollWindowCnt === 1) {
+    if (isVisible && !scrollLocked) {
+      // hideScroll 시, body 우측 padding 추가 & overflow hidden class 추가
+      scrollLocked = true;
+      acquireScrollLock();
+    } else if (!isVisible && scrollLocked) {
       // window close
-      bodyElem.style.removeProperty('padding-right');
-      bodyElem.classList.remove('ev-window-scroll-lock');
+      scrollLocked = false;
+      releaseScrollLock();
     }
   };
 
@@ -171,6 +184,18 @@ const useModel = () => {
       }
     },
   );
+
+  onMounted(() => {
+    if (props.visible) {
+      changeBodyCls(true);
+    }
+  });
+
+  onBeforeUnmount(() => {
+    if (props.visible) {
+      changeBodyCls(false);
+    }
+  });
 
   return {
     windowRef,
