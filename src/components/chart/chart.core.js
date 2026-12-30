@@ -1299,7 +1299,7 @@ class EvChart {
           }
           return new TimeScale(dir, axis, ctx, options);
         case 'log':
-          return new LogarithmicScale(dir, axis, ctx);
+          return new LogarithmicScale(dir, axis, ctx, options);
         case 'step':
           return new StepScale(dir, axis, ctx, labels, options);
         default:

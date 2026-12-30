@@ -58,4 +58,32 @@ describe('LogarithmicScale', () => {
       expect(typeof result).toBe('string');
     });
   });
+
+  describe('options와 함수형 range 처리 (#2318)', () => {
+    it('함수형 range가 로그 축에서도 적용된다', () => {
+      const scale = createScale({
+        range: (min, max) => [min, max],
+        labelStyle: {},
+        getLabelFormat: () => '',
+      });
+      const result = scale.calculateScaleRange({ min: 1, max: 50 });
+      expect(result.min).toBe(1);
+      expect(result.max).toBe(50);
+      // 1..50 범위의 magnitude(49)=1 이므로 50 은 50 그대로, min 은 1 그대로
+      const fixed = createScale({
+        range: () => [10, 100],
+        labelStyle: {},
+        getLabelFormat: () => '',
+      });
+      const fixedResult = fixed.calculateScaleRange({ min: 1, max: 50 });
+      expect(fixedResult.min).toBe(10);
+      expect(fixedResult.max).toBe(100);
+    });
+
+    it('생성자에서 options를 저장한다', () => {
+      const options = { selectLabel: { use: true } };
+      const scale = new LogarithmicScale('y', {}, null, options);
+      expect(scale.options).toBe(options);
+    });
+  });
 });
