@@ -288,7 +288,7 @@ export default {
   },
   props: {
     modelValue: {
-      type: [Boolean, String, Number, Array, Object],
+      type: [String, Number, Boolean, Array, Object],
       default: null,
     },
     placeholder: {

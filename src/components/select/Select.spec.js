@@ -1365,4 +1365,19 @@ describe('EvSelect Component', () => {
       expect(wrapper.find('.ev-select-item-highlight').text()).toBe('바나');
     });
   });
+describe('빈 문자열 value 항목 (#2398)', () => {
+  it('value 가 빈 문자열인 항목을 고르면 이름이 표시된다', () => {
+    const wrapper = mount(EvSelect, {
+      props: {
+        items: [
+          { name: '전체', value: '' },
+          { name: 'A', value: 'a' },
+        ],
+        modelValue: '',
+      },
+      ...globalConfig,
+    });
+    expect(wrapper.find('input.ev-input').element.value).toBe('전체');
+  });
+});
 });
