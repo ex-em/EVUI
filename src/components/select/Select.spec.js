@@ -1365,4 +1365,17 @@ describe('EvSelect Component', () => {
       expect(wrapper.find('.ev-select-item-highlight').text()).toBe('바나');
     });
   });
+describe('clearable + falsy 값 (#2399)', () => {
+  it('값이 0 인 항목을 골라도 clear 아이콘이 보이고 누르면 지워진다', async () => {
+    const wrapper = mount(EvSelect, {
+      props: { items: [{ name: '영', value: 0 }], modelValue: 0, clearable: true },
+      ...globalConfig,
+    });
+    const suffix = wrapper.find('.ev-input-suffix .ev-icon-error');
+    expect(suffix.exists()).toBe(true);
+    expect(suffix.element.parentElement.style.display).not.toBe('none');
+    await suffix.trigger('click');
+    expect(wrapper.emitted('update:modelValue').pop()).toEqual([null]);
+  });
+});
 });

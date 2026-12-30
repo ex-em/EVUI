@@ -58,7 +58,7 @@ export const useModel = () => {
   /**
    * clearable 모드일 때, 항목(mv) 전체 삭제 아이콘 존재여부
    */
-  const singleIci = () => mv.value;
+  const singleIci = () => mv.value !== null;
   const multipleIci = () => mv.value.length;
   const isClearableIcon = computed(!props.multiple ? singleIci : multipleIci);
 
