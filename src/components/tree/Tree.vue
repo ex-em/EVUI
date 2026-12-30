@@ -281,14 +281,24 @@ export default {
       () => !treeNodeData.value.length || treeNodeData.value.every((node) => !node.visible),
     );
 
+    const initTree = () => {
+      allNodeInfo = getAllNodeInfo();
+      rebuildTree();
+      const checkedNodes = getCheckedNodes();
+      if (checkedNodes.length) {
+        emit('check', checkedNodes);
+      }
+      if (props.searchWord) {
+        filterNode(props.searchWord);
+      }
+    };
+
     watch(
       () => props.data,
       (newData) => {
+        if (newData === treeNodeData.value) return;
         treeNodeData.value = newData;
-        allNodeInfo = getAllNodeInfo();
-      },
-      {
-        deep: true,
+        initTree();
       },
     );
 
@@ -313,11 +323,7 @@ export default {
     );
 
     onMounted(() => {
-      rebuildTree();
-      const checkedNodes = getCheckedNodes();
-      if (checkedNodes.length) {
-        emit('check', checkedNodes);
-      }
+      initTree();
     });
     onBeforeUnmount(() => {
       if (timer) {
