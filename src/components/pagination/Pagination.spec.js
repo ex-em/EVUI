@@ -111,6 +111,52 @@ describe('EvPagination Component', () => {
     });
   });
 
+  describe('문자열 modelValue', () => {
+    it("'3'이면 현재 페이지가 3으로 강조된다", () => {
+      const wrapper = mount(EvPagination, {
+        props: { total: 100, perPage: 10, modelValue: '3' },
+      });
+
+      expect(wrapper.find('.is-current').text()).toBe('3');
+    });
+
+    it('다음 버튼을 누르면 문자열이 이어 붙지 않고 숫자 4를 emit 한다', async () => {
+      const wrapper = mount(EvPagination, {
+        props: { total: 100, perPage: 10, modelValue: '3' },
+      });
+
+      await wrapper.find('.pagination-next').trigger('click');
+
+      expect(wrapper.emitted('update:modelValue')).toEqual([[4]]);
+      expect(wrapper.emitted('change')).toEqual([[4]]);
+    });
+
+    it("'3'에서 점프 버튼을 누르면 숫자 8을 emit 한다", async () => {
+      const wrapper = mount(EvPagination, {
+        props: { total: 500, perPage: 10, modelValue: '3', pagePerJump: 5 },
+      });
+
+      const jumpButtons = wrapper.findAll('.pagination-list .step-button');
+      await jumpButtons[jumpButtons.length - 1].find('span').trigger('click');
+
+      expect(wrapper.emitted('update:modelValue')).toEqual([[8]]);
+    });
+
+    it('문자열 modelValue에서도 페이지 버튼 수가 숫자와 같다', () => {
+      const stringWrapper = mount(EvPagination, {
+        props: { total: 100, perPage: 10, modelValue: '5' },
+      });
+      const numberWrapper = mount(EvPagination, {
+        props: { total: 100, perPage: 10, modelValue: 5 },
+      });
+
+      expect(stringWrapper.findAll('.is-page').length).toBe(
+        numberWrapper.findAll('.is-page').length,
+      );
+      expect(stringWrapper.find('.is-current').text()).toBe('5');
+    });
+  });
+
   describe('기본값', () => {
     it('컴포넌트 이름이 EvPagination이다', () => {
       expect(EvPagination.name).toBe('EvPagination');

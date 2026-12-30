@@ -106,7 +106,10 @@ export default {
   },
   setup(props, { emit }) {
     const visiblePage = computed(() => (props.visiblePage > 7 ? props.visiblePage : 7));
-    const current = computed(() => props.modelValue);
+    const current = computed(() => {
+      const parsed = Number(props.modelValue);
+      return Number.isFinite(parsed) ? parsed : 1;
+    });
     const pageCount = computed(() =>
       props.total === 0 ? 1 : Math.ceil(props.total / props.perPage),
     );
