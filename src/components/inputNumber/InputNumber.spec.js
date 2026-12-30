@@ -310,4 +310,14 @@ describe('EvInputNumber Component', () => {
       expect(EvInputNumber.props.precision.default).toBe(0);
     });
   });
+describe('부모 변경 뒤 잘못된 입력 (#2409)', () => {
+  it('modelValue 가 바뀐 뒤 숫자가 아닌 값을 입력하면 바뀐 값으로 돌아간다', async () => {
+    const wrapper = mount(EvInputNumber, { props: { modelValue: 5 } });
+    await wrapper.setProps({ modelValue: 7 });
+    const input = wrapper.find('.ev-input');
+    await input.setValue('abc');
+    await input.trigger('change');
+    expect(wrapper.emitted('update:modelValue').pop()).toEqual([7]);
+  });
+});
 });

@@ -140,6 +140,7 @@ export function useModel() {
     (curr, prev) => {
       if (curr !== prev) {
         currentValue.value = getPrecisionValue(curr);
+        previousValue.value = getPrecisionValue(curr);
       }
     },
   );
