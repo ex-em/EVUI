@@ -223,6 +223,10 @@ const useMouseEvent = (param) => {
       return false;
     }
 
+    if (!headerRef.value) {
+      return false;
+    }
+
     const rect = windowRef.value.getBoundingClientRect();
     const posX = +x - rect.left;
     const posY = +y - rect.top;
