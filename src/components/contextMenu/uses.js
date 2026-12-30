@@ -1,4 +1,12 @@
-import { ref, reactive, computed, nextTick, getCurrentInstance, defineComponent } from 'vue';
+import {
+  ref,
+  reactive,
+  computed,
+  watch,
+  nextTick,
+  getCurrentInstance,
+  defineComponent,
+} from 'vue';
 import MenuList from './MenuList';
 
 export const useModel = () => {
@@ -109,6 +117,15 @@ export const useMenuList = () => {
   // 자식 컴포넌트 보임 여부
   const isShowChild = ref(false);
   const childMenu = ref(null);
+
+  // 상위 항목이 바뀌어 items가 교체되면 이전 항목의 하위 메뉴 상태를 초기화한다.
+  watch(
+    () => props.items,
+    () => {
+      childrenItems.value = [];
+      isShowChild.value = false;
+    },
+  );
   // MenuList 스타일 정보
   const menuStyle = reactive({
     top: null,
