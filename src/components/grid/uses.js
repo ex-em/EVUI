@@ -855,6 +855,66 @@ export const sortEvent = (params) => {
   return { onSort, getSortTarget, setSort, setSortInfo, hasSortTarget };
 };
 
+/**
+ * 전달받은 문자열 내 해당 키워드가 존재하는지 확인한다.
+ *
+ * @param {string} conditionValue - 검색 키워드
+ * @param {string} value - 기준 문자열
+ * @param {string} pos - 시작, 끝나는 문자열
+ * @returns {boolean} 문자열 내 키워드 존재 유무
+ */
+export const findLike = (conditionValue, value, pos) => {
+  if (typeof conditionValue !== 'string' || value === null || value === undefined) {
+    return false;
+  }
+  const baseValueLower = value.toLowerCase();
+  const conditionValueLower = conditionValue.toLowerCase();
+  let result = baseValueLower.includes(conditionValueLower);
+  if (pos) {
+    if (pos === 'start') {
+      result = baseValueLower.startsWith(conditionValueLower);
+    } else if (pos === 'end') {
+      result = baseValueLower.endsWith(conditionValueLower);
+    }
+  }
+  return result;
+};
+/**
+ * 필터 조건에 따라 문자열을 확인한다.
+ *
+ * @param {array} item - row 데이터
+ * @param {object} condition - 필터 정보
+ * @returns {boolean} 확인 결과
+ */
+export const stringFilter = (item, condition) => {
+  const comparison = condition.comparison;
+  const conditionValue = condition.value;
+  let value = item[ROW_DATA_INDEX][condition.index];
+  if (value !== null && value !== undefined) {
+    value = `${value}`;
+  }
+  let result;
+  if (comparison === '=') {
+    result = conditionValue?.toLowerCase() === value?.toLowerCase();
+  } else if (comparison === '!=') {
+    result = conditionValue?.toLowerCase() !== value?.toLowerCase();
+  } else if (comparison === '%s%') {
+    result = findLike(conditionValue, value);
+  } else if (comparison === 'notLike') {
+    result = !findLike(conditionValue, value);
+  } else if (comparison === 's%') {
+    result = findLike(conditionValue, value, 'start');
+  } else if (comparison === '%s') {
+    result = findLike(conditionValue, value, 'end');
+  } else if (comparison === 'isEmpty') {
+    result = value === undefined || value === null || value === '';
+  } else if (comparison === 'isNotEmpty') {
+    result = !!value;
+  }
+
+  return result;
+};
+
 export const filterEvent = (params) => {
   const { props } = getCurrentInstance();
   const {
@@ -890,65 +950,6 @@ export const filterEvent = (params) => {
           props.disabledRows.includes(row[ROW_DATA_INDEX]),
       );
     }
-  };
-  /**
-   * 전달받은 문자열 내 해당 키워드가 존재하는지 확인한다.
-   *
-   * @param {string} conditionValue - 검색 키워드
-   * @param {string} value - 기준 문자열
-   * @param {string} pos - 시작, 끝나는 문자열
-   * @returns {boolean} 문자열 내 키워드 존재 유무
-   */
-  const findLike = (conditionValue, value, pos) => {
-    if (typeof conditionValue !== 'string' || value === null) {
-      return false;
-    }
-    const baseValueLower = value?.toLowerCase();
-    const conditionValueLower = conditionValue?.toLowerCase();
-    let result = baseValueLower.includes(conditionValueLower);
-    if (pos) {
-      if (pos === 'start') {
-        result = baseValueLower.startsWith(conditionValueLower);
-      } else if (pos === 'end') {
-        result = baseValueLower.endsWith(conditionValueLower);
-      }
-    }
-    return result;
-  };
-  /**
-   * 필터 조건에 따라 문자열을 확인한다.
-   *
-   * @param {array} item - row 데이터
-   * @param {object} condition - 필터 정보
-   * @returns {boolean} 확인 결과
-   */
-  const stringFilter = (item, condition) => {
-    const comparison = condition.comparison;
-    const conditionValue = condition.value;
-    let value = item[ROW_DATA_INDEX][condition.index];
-    if (value || value === 0) {
-      value = `${item[ROW_DATA_INDEX][condition.index]}`;
-    }
-    let result;
-    if (comparison === '=') {
-      result = conditionValue?.toLowerCase() === value?.toLowerCase();
-    } else if (comparison === '!=') {
-      result = conditionValue?.toLowerCase() !== value?.toLowerCase();
-    } else if (comparison === '%s%') {
-      result = findLike(conditionValue, value);
-    } else if (comparison === 'notLike') {
-      result = !findLike(conditionValue, value);
-    } else if (comparison === 's%') {
-      result = findLike(conditionValue, value, 'start');
-    } else if (comparison === '%s') {
-      result = findLike(conditionValue, value, 'end');
-    } else if (comparison === 'isEmpty') {
-      result = value === undefined || value === null || value === '';
-    } else if (comparison === 'isNotEmpty') {
-      result = !!value;
-    }
-
-    return result;
   };
   /**
    * 필터 조건에 따라 숫자를 확인한다.
