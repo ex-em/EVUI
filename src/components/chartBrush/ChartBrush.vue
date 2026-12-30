@@ -143,10 +143,12 @@ export default {
       },
     );
 
+    let recreateChart = null;
+
     watch(evChartOption, (newOpt, prevOpt) => {
       if (newOpt.brush.chartIdx <= injectEvChartClone.data?.length - 1) {
         if (evChartBrush && !isEqual(prevOpt.brush, newOpt.brush)) {
-          evChartBrush.removeBrushWrapper();
+          recreateChart();
         } else if (evChart && !isEqual(newOpt, prevOpt)) {
           evChart.options = cloneDeep(newOpt);
 
@@ -239,6 +241,23 @@ export default {
       }
     };
 
+    recreateChart = async () => {
+      if (evChart && 'destroy' in evChart) {
+        evChart.destroy();
+      }
+      if (evChartBrush) {
+        evChartBrush.destroy();
+      }
+      evChart = null;
+      evChartBrush = null;
+
+      await createChart();
+      await drawChart();
+      createChartBrush();
+      drawChartBrush();
+    };
+
+
     watch(
       () => [injectBrushIdx.start, injectBrushIdx.end],
       () => {
@@ -275,10 +294,12 @@ export default {
             });
           }
 
-          await createChart();
-          await drawChart();
-          createChartBrush();
-          drawChartBrush();
+          // 차트가 이미 있으면 다시 만들지 않는다. 옵션·데이터 변경은 아래 watch 들이 반영한다.
+          if (evChart && evChartBrushRef.value?.querySelector('.ev-chart-brush-wrapper')) {
+            return;
+          }
+
+          await recreateChart();
         }
       }
     });
