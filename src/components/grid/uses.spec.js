@@ -1,5 +1,48 @@
 import { describe, it, expect } from 'vitest';
-import { getUpdatedColumns } from './uses';
+import { getUpdatedColumns, numberFilterValue } from './uses';
+
+describe('numberFilterValue (#2388)', () => {
+  const cases = [
+    { raw: null, type: 'number' },
+    { raw: '', type: 'number' },
+    { raw: undefined, type: 'number' },
+    { raw: null, type: 'float' },
+    { raw: '', type: 'float' },
+    { raw: undefined, type: 'float' },
+  ];
+
+  it.each(cases)('빈 셀($raw, $type)은 Is empty 에 포함된다', ({ raw, type }) => {
+    expect(numberFilterValue(raw, 'isEmpty', '', type)).toBe(true);
+    expect(numberFilterValue(raw, 'isNotEmpty', '', type)).toBe(false);
+  });
+
+  it.each(cases)('빈 셀($raw, $type)은 값 비교에 섞이지 않는다', ({ raw, type }) => {
+    ['=', '!=', '>', '<', '<=', '>='].forEach((comparison) => {
+      expect(numberFilterValue(raw, comparison, '0', type)).toBe(false);
+    });
+    expect(numberFilterValue(raw, '<=', '0', type)).toBe(false);
+    expect(numberFilterValue(raw, '>=', '0', type)).toBe(false);
+  });
+
+  it('실제 0 값의 필터 결과는 그대로다', () => {
+    ['number', 'float'].forEach((type) => {
+      expect(numberFilterValue(0, '=', '0', type)).toBe(true);
+      expect(numberFilterValue(0, 'isEmpty', '0', type)).toBe(false);
+      expect(numberFilterValue(0, 'isNotEmpty', '0', type)).toBe(true);
+      expect(numberFilterValue(0, '<', '1', type)).toBe(true);
+    });
+  });
+
+  it('NaN 문자열은 빈 값으로 본다', () => {
+    expect(numberFilterValue('abc', 'isEmpty', '', 'number')).toBe(true);
+    expect(numberFilterValue('abc', 'isNotEmpty', '', 'number')).toBe(false);
+  });
+
+  it('쉼표가 있는 필터 값도 비교한다', () => {
+    expect(numberFilterValue(1500, '=', '1,500', 'number')).toBe(true);
+    expect(numberFilterValue(1.23456, '=', '1.235', 'float')).toBe(true);
+  });
+});
 
 describe('getUpdatedColumns', () => {
   it('originColumns만 있으면 그대로 반환한다', () => {

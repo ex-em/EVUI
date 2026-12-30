@@ -8,6 +8,54 @@ const ROW_DATA_INDEX = 2;
 const ROW_SELECT_INDEX = 3;
 const ROW_EXPAND_INDEX = 4;
 
+/**
+ * 숫자/실수 컬럼 필터의 단일 셀 판정(순수 함수).
+ * null·undefined·'' 는 숫자로 바꾸기 전에 빈 값으로 판정해 0 으로 섞이지 않게 한다.
+ *
+ * @param {*} rawValue - 셀 원본 값
+ * @param {string} comparison - 필터 비교 연산자
+ * @param {string|number} conditionRaw - 필터 입력 값
+ * @param {string} columnType - 컬럼 타입
+ * @returns {boolean} 판정 결과
+ */
+export const numberFilterValue = (rawValue, comparison, conditionRaw, columnType) => {
+  const isEmptyValue = rawValue === null || rawValue === undefined || rawValue === '';
+  if (comparison === 'isEmpty') {
+    return isEmptyValue || isNaN(Number(rawValue));
+  }
+  if (comparison === 'isNotEmpty') {
+    return !isEmptyValue && !isNaN(Number(rawValue));
+  }
+  if (isEmptyValue) {
+    return false;
+  }
+  const conditionValue = Number(String(conditionRaw).replace(/,/g, '')); // 콤마 제거
+  let value = Number(rawValue);
+  if (columnType === 'float') {
+    value = Number(value.toFixed(3));
+  }
+
+  if (comparison === '=') {
+    return value === conditionValue;
+  }
+  if (comparison === '>') {
+    return value > conditionValue;
+  }
+  if (comparison === '<') {
+    return value < conditionValue;
+  }
+  if (comparison === '<=') {
+    return value <= conditionValue;
+  }
+  if (comparison === '>=') {
+    return value >= conditionValue;
+  }
+  if (comparison === '!=') {
+    return value !== conditionValue;
+  }
+  return false;
+};
+
 export const commonFunctions = () => {
   const { props } = getCurrentInstance();
   /**
@@ -45,8 +93,12 @@ export const commonFunctions = () => {
       convertValue = numberWithComma(value);
       convertValue = convertValue === false ? value : convertValue;
     } else if (column.type === 'float') {
-      const floatValue = convertValue.toFixed(column.decimal ?? 3);
-      convertValue = floatValue.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      if (value === null || value === undefined || value === '') {
+        convertValue = value;
+      } else {
+        const floatValue = convertValue.toFixed(column.decimal ?? 3);
+        convertValue = floatValue.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
     }
 
     return convertValue;
@@ -958,35 +1010,13 @@ export const filterEvent = (params) => {
    * @param {string} columnType - 데이터 유형
    * @returns {boolean} 확인 결과
    */
-  const numberFilter = (item, condition, columnType) => {
-    const comparison = condition.comparison;
-    const conditionValue = Number(condition.value.replace(/,/g, '')); // 콤마 제거
-    let value = Number(item[ROW_DATA_INDEX][condition.index]);
-    let result;
-    if (columnType === 'float') {
-      value = Number(value.toFixed(3));
-    }
-
-    if (comparison === '=') {
-      result = value === conditionValue;
-    } else if (comparison === '>') {
-      result = value > conditionValue;
-    } else if (comparison === '<') {
-      result = value < conditionValue;
-    } else if (comparison === '<=') {
-      result = value <= conditionValue;
-    } else if (comparison === '>=') {
-      result = value >= conditionValue;
-    } else if (comparison === '!=') {
-      result = value !== conditionValue;
-    } else if (comparison === 'isEmpty') {
-      result = value === undefined || value === null || isNaN(value);
-    } else if (comparison === 'isNotEmpty') {
-      result = !!value || value === 0;
-    }
-
-    return result;
-  };
+  const numberFilter = (item, condition, columnType) =>
+    numberFilterValue(
+      item[ROW_DATA_INDEX][condition.index],
+      condition.comparison,
+      condition.value,
+      columnType,
+    );
   const booleanFilter = (item, condition) => {
     const comparison = condition.comparison;
     const conditionValue = condition.value;
