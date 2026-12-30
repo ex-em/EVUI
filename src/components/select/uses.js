@@ -45,7 +45,7 @@ export const useModel = () => {
    * multiple 모드 : [{ name: 'name', value: 'value' }, {...}]
    */
   const singleSm = () => props.items.find((v) => v.value === mv.value)?.name;
-  const multipleSm = () => props.items.filter((v) => props.modelValue.includes(v.value));
+  const multipleSm = () => props.items.filter((v) => mv.value.includes(v.value));
   const selectedModel = computed(!props.multiple ? singleSm : multipleSm);
 
   const computedPlaceholder = computed(() => {

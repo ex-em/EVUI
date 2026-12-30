@@ -1365,4 +1365,13 @@ describe('EvSelect Component', () => {
       expect(wrapper.find('.ev-select-item-highlight').text()).toBe('바나');
     });
   });
+describe('multiple + 비배열 modelValue (#2396)', () => {
+  it('modelValue 가 null 이어도 렌더된다', () => {
+    const wrapper = mount(EvSelect, {
+      props: { ...defaultProps, multiple: true, modelValue: null },
+      ...globalConfig,
+    });
+    expect(wrapper.find('.ev-select__wrapper').exists()).toBe(true);
+  });
+});
 });
