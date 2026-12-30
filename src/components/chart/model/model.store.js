@@ -1855,8 +1855,8 @@ const modules = {
       }
     }
 
-    for (let ix = 0; ix < dummyIndex.length; ix++) {
-      this.pieDataSet.splice(dummyIndex, 1);
+    for (let ix = dummyIndex.length - 1; ix >= 0; ix--) {
+      this.pieDataSet.splice(dummyIndex[ix], 1);
     }
 
     if (this.options.reverse) {
