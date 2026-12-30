@@ -30,9 +30,8 @@ EVUI(EXEM Vue 3 컴포넌트 라이브러리)의 33개 컴포넌트가 공유하
 - **(빌드 산출물)**: Vite lib 모드(entry `src/main.js`, name `evui`)로 ESM(`dist/index.js`) + UMD(`dist/index.umd.cjs`) 단일 번들과 `dist/style.css`를 생성한다. package.json `exports`에 `.`(js)과 `./style`(css)을 분리 노출한다.
 - **(코드 스타일)**: ESLint(`eslint-config-exem`) + Prettier + stylelint. 커밋은 commitlint(conventional) + husky/lint-staged로 강제된다.
 
-[NEEDS CLARIFICATION: uses.js 분리 기준 — 어느 복잡도부터 로직을 uses.js로 분리하는지 명문화된 기준이 없다 (button 등 20개 컴포넌트는 uses.js 없음)]
-
-[NEEDS CLARIFICATION: SFC 스타일 블록의 scoped 사용 기준 — Grid.vue만 `<style lang="scss" scoped>`이고 나머지(button, select, chart 등)는 non-scoped. 의도된 규약인지 불명]
+- **uses.js 분리 기준**: 공유 상태·여러 핸들러·watch 가 얽혀 SFC `setup()` 이 길어지고, 단위 테스트에서 SFC 마운트 없이 검증할 로직이 있으면 `uses.js` 로 분리한다. 단일 상태·단순 이벤트만 다루는 컴포넌트(button 등)는 분리하지 않는다. 분리 여부는 컴포넌트 복잡도에 따른 판단이며, 별도의 코드 줄 수 임계값은 두지 않는다.
+- **SFC 스타일 scoped 기준**: 기본은 non-scoped(`.ev-` 접두사로 충돌 방지)다. 내부 보조 SFC(`ChartToolbar`, `ChartGroup`, `Grid`, `GridPagination`, `GridSummary`, `TreeGrid`, `TreeGridNode`)는 해당 컴포넌트 전용 내부 마크업만 다루므로 `scoped` 를 사용한다. 새 보조 SFC 도 같은 기준을 따른다.
 
 ## Acceptance Criteria
 
