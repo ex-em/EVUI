@@ -70,6 +70,8 @@
         :step="step"
         :min="min"
         :max="max"
+        :disabled="disabled"
+        :readonly="readonly"
         step-strictly
         @change="changeInput"
       />
@@ -80,6 +82,8 @@
         :step="step"
         :min="min"
         :max="currentValue[1]"
+        :disabled="disabled"
+        :readonly="readonly"
         step-strictly
         @change="changeInput($event, 'left')"
       />
@@ -88,6 +92,8 @@
         :step="step"
         :min="currentValue[0]"
         :max="max"
+        :disabled="disabled"
+        :readonly="readonly"
         step-strictly
         @change="changeInput($event, 'right')"
       />

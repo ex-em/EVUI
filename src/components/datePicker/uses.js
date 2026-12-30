@@ -81,6 +81,7 @@ export const useModel = () => {
    * @param curr
    */
   const validateValue = (curr) => {
+    if (props.disabled || props.readonly) return;
     const dateRule = (targetDate) => !!(targetDate.length === 10 && dateReg.exec(targetDate));
     const dateTimeRule = (targetDate) =>
       !!(targetDate.length === 19 && dateTimeReg.exec(targetDate));
@@ -123,6 +124,7 @@ export const useModel = () => {
    * clearable모드일 때 [x] 아이콘 클릭 시 mv값을 초기화
    */
   const removeAllMv = () => {
+    if (props.disabled || props.readonly) return;
     if (props.mode === 'date' || props.mode === 'dateTime') {
       mv.value = null;
     } else {

@@ -8,6 +8,8 @@
       :disabled="disabled"
       :value="label"
       :readonly="readonly"
+      @click="onClick"
+      @keydown="onKeydown"
       @change="changeMv"
     />
     <span ref="checkboxLabel" class="ev-checkbox-label">
@@ -110,6 +112,26 @@ export default {
     });
 
     /**
+     * readonly 상태에서는 클릭·키보드로 체크 상태를 바꾸지 않는다.
+     * 네이티브 readonly 속성은 체크박스에서 무시된다.
+     */
+    const onClick = (e) => {
+      if (props.readonly) {
+        e.preventDefault();
+        const restore = () => {
+          if (checkbox.value) checkbox.value.checked = !!checked.value;
+        };
+        restore();
+        Promise.resolve().then(restore);
+      }
+    };
+    const onKeydown = (e) => {
+      if (props.readonly && (e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space')) {
+        e.preventDefault();
+      }
+    };
+
+    /**
      * 해당 컴포넌트를 '직접' 클릭하여 변경했을 때 실행되는 메소드
      * checkbox group을 사용하는 경우 Provide('EvCheckboxGroupChange')가 실행
      * checkbox group을 사용하지 않는 경우 2nd argument 실행
@@ -142,6 +164,8 @@ export default {
       checkbox,
       checked,
       changeMv,
+      onClick,
+      onKeydown,
     };
   },
 };

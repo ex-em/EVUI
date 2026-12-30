@@ -82,6 +82,8 @@
             v-model.trim="currentValue[0]"
             type="text"
             class="ev-date-picker-range-input"
+            :disabled="$props.disabled"
+            :readonly="$props.readonly || !$props.enableTextInput"
             @keydown.enter.prevent="validateValue(currentValue)"
             @change="validateValue(currentValue)"
           />
@@ -93,6 +95,8 @@
               v-model.trim="currentValue[currentValue.length - 1]"
               type="text"
               class="ev-date-picker-range-input"
+              :disabled="$props.disabled"
+              :readonly="$props.readonly || !$props.enableTextInput"
               @keydown.enter.prevent="validateValue(currentValue)"
               @change="validateValue(currentValue)"
             />

@@ -220,12 +220,14 @@ export default {
     };
 
     const changeStartTime = (e) => {
+      if (props.disabled || props.readonly) return;
       setValidStartTime();
       isWrongType.rangeStart = false;
       emit('change', e, time.value);
     };
 
     const clearStartTime = () => {
+      if (props.disabled || props.readonly) return;
       time.value[0] = '';
       isWrongType.rangeStart = true;
     };
@@ -240,12 +242,14 @@ export default {
     };
 
     const changeEndTime = (e) => {
+      if (props.disabled || props.readonly) return;
       setValidEndTime();
       isWrongType.rangeEnd = false;
       emit('change', e, time.value);
     };
 
     const clearEndTime = () => {
+      if (props.disabled || props.readonly) return;
       time.value[1] = '';
       isWrongType.rangeEnd = true;
     };
@@ -260,6 +264,7 @@ export default {
     };
 
     const changeTime = (e) => {
+      if (props.disabled || props.readonly) return;
       if (!validTimeExp(time.value)) {
         time.value = previousValue.value;
       } else {
@@ -272,6 +277,7 @@ export default {
     };
 
     const clearContents = () => {
+      if (props.disabled || props.readonly) return;
       time.value = '';
       isWrongType.single = true;
     };

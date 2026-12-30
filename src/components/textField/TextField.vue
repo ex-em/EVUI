@@ -179,6 +179,7 @@ export default {
 
     // clear input value
     const clearValue = () => {
+      if (props.disabled || props.readonly) return;
       mv.value = '';
     };
 
