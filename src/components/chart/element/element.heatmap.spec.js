@@ -184,3 +184,63 @@ describe('element.heatMap overlay 분리 (draw 래스터 ↔ drawOverlay overlay
     expect(highlightCtxList).toHaveLength(0);
   });
 });
+
+describe('HeatMap createColorState', () => {
+  const createColorMap = (isGradient) => {
+    const hm = Object.create(HeatMap.prototype);
+    hm.isGradient = isGradient;
+    return hm;
+  };
+
+  const colorOpt = (overrides = {}) => ({
+    min: '#ffffff',
+    max: '#0000ff',
+    rangeCount: 5,
+    colorsByRange: [],
+    error: '#ff0000',
+    stroke: { show: false },
+    ...overrides,
+  });
+
+  it('rangeCount가 1이면 NaN 없이 min 색 하나를 만든다', () => {
+    const hm = createColorMap(false);
+    hm.createColorState(colorOpt({ rangeCount: 1 }));
+
+    expect(hm.colorState).toHaveLength(1);
+    expect(hm.colorState[0].color).toBe('rgb(255,255,255)');
+  });
+
+  it('rgb() min/max를 HEX와 같은 색으로 바꾼다', () => {
+    const hmHex = createColorMap(false);
+    hmHex.createColorState(colorOpt({ min: '#ffffff', max: '#0052ff', rangeCount: 2 }));
+
+    const hmRgb = createColorMap(false);
+    hmRgb.createColorState(
+      colorOpt({ min: 'rgb(255,255,255)', max: 'rgb(0, 82, 255)', rangeCount: 2 }),
+    );
+
+    expect(hmRgb.colorState.map(({ color }) => color)).toEqual(
+      hmHex.colorState.map(({ color }) => color),
+    );
+    expect(hmRgb.colorState[0].color).toBe('rgb(255,255,255)');
+    expect(hmRgb.colorState[1].color).toBe('rgb(0,82,255)');
+  });
+
+  it('rgba() min/max도 파싱하고 알파는 버린다', () => {
+    const hm = createColorMap(false);
+    hm.createColorState(
+      colorOpt({ min: 'rgba(255, 255, 255, 1.0)', max: 'rgba(0, 82, 255, 1)', rangeCount: 1 }),
+    );
+
+    expect(hm.colorState[0].color).toBe('rgb(255,255,255)');
+  });
+
+  it('gradient 범례도 rgb() min/max를 파싱한다', () => {
+    const hm = createColorMap(true);
+    hm.createColorState(colorOpt({ min: 'rgb(255,255,255)', max: 'rgb(0,82,255)' }));
+
+    expect(hm.colorState[0].minColor).toEqual({ minR: 255, minG: 255, minB: 255 });
+    expect(hm.colorState[0].maxColor).toEqual({ maxR: 0, maxG: 82, maxB: 255 });
+    expect(hm.getColorForGradient(100)).toBe('rgb(0,82,255)');
+  });
+});

@@ -49,14 +49,29 @@ class HeatMap {
    */
   createColorState(colorOpt) {
     const colorState = [];
-    const regex = /[^0-9]&[^,]/g;
     const { min, max, rangeCount, colorsByRange, error, stroke } = colorOpt;
 
-    const minColor = min.includes('#') ? Util.hexToRgb(min) : min.replace(regex, '');
-    const maxColor = max.includes('#') ? Util.hexToRgb(max) : max.replace(regex, '');
+    // '#rrggbb', 'rgb(r, g, b)' and 'rgba(r, g, b, a)' all become "r,g,b".
+    const parseColor = (color) => {
+      const value = String(color ?? '').trim();
+      if (value.includes('#')) {
+        return Util.hexToRgb(value) || '';
+      }
 
-    const [minR, minG, minB] = minColor.split(',');
-    const [maxR, maxG, maxB] = maxColor.split(',');
+      return value
+        .replace(/^rgba?\(/i, '')
+        .replace(/\)$/, '')
+        .split(',')
+        .slice(0, 3)
+        .map((part) => String(parseFloat(part)).trim())
+        .join(',');
+    };
+
+    const minColor = parseColor(min);
+    const maxColor = parseColor(max);
+
+    const [minR, minG, minB] = minColor.split(',').map(Number);
+    const [maxR, maxG, maxB] = maxColor.split(',').map(Number);
 
     if (this.isGradient) {
       colorState.push({
@@ -78,14 +93,15 @@ class HeatMap {
         });
       });
     } else {
-      const unitR = Math.floor((minR - maxR) / (rangeCount - 1));
-      const unitG = Math.floor((minG - maxG) / (rangeCount - 1));
-      const unitB = Math.floor((minB - maxB) / (rangeCount - 1));
+      const divisor = rangeCount - 1;
+      const unitR = divisor > 0 ? Math.floor((minR - maxR) / divisor) : 0;
+      const unitG = divisor > 0 ? Math.floor((minG - maxG) / divisor) : 0;
+      const unitB = divisor > 0 ? Math.floor((minB - maxB) / divisor) : 0;
 
       for (let ix = 0; ix < rangeCount; ix++) {
-        const r = +minR - unitR * ix;
-        const g = +minG - unitG * ix;
-        const b = +minB - unitB * ix;
+        const r = minR - unitR * ix;
+        const g = minG - unitG * ix;
+        const b = minB - unitB * ix;
 
         colorState.push({
           id: `color#${ix}`,
