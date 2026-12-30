@@ -600,7 +600,7 @@ class Bar {
         return item;
       }
 
-      const shouldGoRight = isHorizontal ? !(ey < yp) : sx + 4 < xp;
+      const shouldGoRight = isHorizontal ? !(ey < yp) : sx < xp;
 
       if (shouldGoRight) {
         s = m + 1;

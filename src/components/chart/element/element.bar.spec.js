@@ -468,6 +468,24 @@ describe('Bar Element', () => {
       expect(Math.abs(dp - barCenter)).toBeLessThanOrEqual(1);
     });
 
+    it.each(cases)(
+      '$direction $layout, 칸 $slot, thickness $thickness — 막대 위의 커서를 놓치지 않는다',
+      (param) => {
+        drawGroup(param).forEach(({ bar }) => {
+          // 값 50 은 그림 영역의 절반이다. 막대 길이 안쪽을 고정하고 카테고리 축을 1px 씩 훑는다.
+          const pointsOnBar = Array.from({ length: AREA + 1 }, (_, pos) =>
+            (param.isHorizontal ? [100, pos] : [pos, 400]),
+          ).filter((point) => bar.data.some((item) => bar.isPointInBar(point, item)));
+          const missed = pointsOnBar.filter(
+            (point) => !bar.findGraphData(point, param.isHorizontal, undefined, false).hit,
+          );
+
+          expect(pointsOnBar.length).toBeGreaterThan(0);
+          expect(missed).toEqual([]);
+        });
+      },
+    );
+
     it('칸이 4px 를 넘으면 cPadRatio 로 구한 여백을 그대로 둔다', () => {
       // 칸 5px, 비율 0.9 → 한쪽 여백 2.25px, 막대 폭 0.5px.
       const [{ bar }] = drawGroup({
