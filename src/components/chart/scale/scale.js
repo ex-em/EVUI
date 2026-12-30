@@ -343,7 +343,10 @@ class Scale {
 
     const AXIS_TICK_LENGTH = 5;
 
-    let aliasPixel;
+    // showAxis 와 labelStyle.show 를 모두 끄면 아래 분기에서 값이 정해지지 않아
+    // _plotGeom 에 undefined 가 저장되고 plotLine/plotBand 좌표가 NaN 이 됐다.
+    // 라벨만 그릴 때와 같은 1px 선 기준값을 기본으로 둔다.
+    let aliasPixel = Util.aliasPixel(1);
 
     this.drawAxisTitle(chartRect, labelOffset);
 
