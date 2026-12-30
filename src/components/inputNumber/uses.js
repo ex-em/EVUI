@@ -9,46 +9,48 @@ import { getPrecision } from '@/common/utils';
  * @return number - 입력된 val에 가까운 step 값 반환
  * */
 export function getValueCloseToStep(val, { min, max, step }) {
-  const quotient = Math.floor((val - min) / step); // 몫
-  const remainder = (val - min) % step; // 나머지
-  const maxQuotient = Math.floor((max - min) / step);
   const maxPrecision = Math.max(getPrecision(step), getPrecision(min));
-  let preventStep = false;
   /**
    * 클릭 & 드래그 & 입력한 값이 step 범위의 절반 보다 클 경우 한 스텝 위의 값
    * 작을 경우 한 스텝 아래의 값으로 설정
    * maxPrecision: 소수 자리수 확인
    */
-  let result;
   if (maxPrecision) {
-    // 소수점 값일 경우
-    let multipleValue = +parseFloat(step * quotient).toFixed(maxPrecision);
-    result = +(multipleValue + min).toFixed(maxPrecision);
-    preventStep = quotient === maxQuotient && +(max - result).toFixed(maxPrecision) !== step;
+    // 소수점 값일 경우 부동소수 오차를 막기 위해 정수 단위로 환산해 계산한다.
+    const scale = 10 ** maxPrecision;
+    const minInt = Math.round(min * scale);
+    const stepInt = Math.round(step * scale);
+    const diff = val * scale - minInt;
+    const quotient = Math.floor(diff / stepInt);
+    const remainder = diff - quotient * stepInt;
+    const maxQuotient = Math.floor((max * scale - minInt) / stepInt + 1e-9);
+    let resultInt = quotient * stepInt;
 
-    if (remainder > step / 2 && !preventStep) {
-      result = +(result + step).toFixed(maxPrecision);
+    if (remainder > stepInt / 2 && quotient + 1 <= maxQuotient) {
+      resultInt += stepInt;
     }
-    if (result > max) {
-      multipleValue = +parseFloat(step * maxQuotient).toFixed(maxPrecision);
-      result = +(multipleValue + min).toFixed(maxPrecision);
-    } else if (result < min) {
-      result = min;
+    if (resultInt > maxQuotient * stepInt) {
+      resultInt = maxQuotient * stepInt;
+    } else if (resultInt < 0) {
+      resultInt = 0;
     }
-  } else {
-    // 소수점 아닐 경우
-    result = step * quotient + min;
-    preventStep = quotient === maxQuotient && max - result !== step;
-    if (remainder > step / 2 && !preventStep) {
-      result += step;
-    }
-    if (result > max) {
-      result = step * maxQuotient + min;
-    } else if (result < min) {
-      result = min;
-    }
+    return +((minInt + resultInt) / scale).toFixed(maxPrecision);
   }
 
+  // 소수점 아닐 경우
+  const quotient = Math.floor((val - min) / step); // 몫
+  const remainder = (val - min) % step; // 나머지
+  const maxQuotient = Math.floor((max - min) / step);
+  let result = step * quotient + min;
+  const preventStep = quotient === maxQuotient && max - result !== step;
+  if (remainder > step / 2 && !preventStep) {
+    result += step;
+  }
+  if (result > max) {
+    result = step * maxQuotient + min;
+  } else if (result < min) {
+    result = min;
+  }
   return result;
 }
 

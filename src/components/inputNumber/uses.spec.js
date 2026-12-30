@@ -47,4 +47,34 @@ describe('getValueCloseToStep', () => {
       expect(getValueCloseToStep(0.5, { min: 0.1, max: 1, step: 0.2 })).toBe(0.5);
     });
   });
+
+  describe('소수 step에서 이미 맞는 값 (#2394)', () => {
+    const cases = [
+      [0, 1, 0.1],
+      [0, 1, 0.05],
+      [0, 1, 0.01],
+      [0, 10, 0.2],
+      [0, 100, 0.1],
+      [0, 100, 0.25],
+      [0, 100, 0.5],
+    ];
+    it.each(cases)('범위 %s~%s, step %s에서 단계 값은 바뀌지 않는다', (min, max, step) => {
+      const precision = Math.max(
+        (String(step).split('.')[1] || '').length,
+        (String(min).split('.')[1] || '').length,
+      );
+      const count = Math.round((max - min) / step);
+      for (let i = 0; i <= count; i++) {
+        const v = +(min + i * step).toFixed(precision);
+        expect(getValueCloseToStep(v, { min, max, step })).toBe(v);
+      }
+    });
+
+    it('단계 사이의 값은 가까운 단계로 맞춘다', () => {
+      expect(getValueCloseToStep(0.54, { min: 0, max: 1, step: 0.1 })).toBe(0.5);
+      expect(getValueCloseToStep(0.56, { min: 0, max: 1, step: 0.1 })).toBe(0.6);
+      expect(getValueCloseToStep(0.3, { min: 0, max: 1, step: 0.1 })).toBe(0.3);
+      expect(getValueCloseToStep(0.8, { min: 0, max: 1, step: 0.1 })).toBe(0.8);
+    });
+  });
 });
