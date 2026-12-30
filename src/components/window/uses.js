@@ -8,6 +8,7 @@ import {
   onMounted,
   onBeforeUnmount,
 } from 'vue';
+import Z_INDEX from '@/common/zIndex';
 
 // 세로 스크롤 너비
 const getVScrollWidth = () => window.innerWidth - document.documentElement.clientWidth;
@@ -646,8 +647,7 @@ const activeWindows = (() => {
 })();
 
 const zIndexService = (() => {
-  const LOWER = 700;
-  const UPPER = 750;
+  const { WINDOW_LOWER: LOWER, WINDOW_UPPER: UPPER } = Z_INDEX;
 
   const INCREMENT = 1;
   const PADDING = INCREMENT * 2;
@@ -688,7 +688,7 @@ const zIndexService = (() => {
 const getZIndexFromElement = (element) => {
   const zIndex = window.getComputedStyle(element).getPropertyValue('z-index').trim();
 
-  if (!zIndex || isNaN(zIndex)) return 700; // window 초기 z-index 값
+  if (!zIndex || isNaN(zIndex)) return Z_INDEX.WINDOW_LOWER; // window 초기 z-index 값
 
   return parseInt(zIndex);
 };

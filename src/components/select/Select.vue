@@ -107,7 +107,7 @@
             ref="dropbox"
             class="ev-select-dropbox"
             :class="{ teleported: !!teleport }"
-            :style="[dropboxPosition, { width: dropboxWidth }]"
+            :style="[dropboxPosition, { width: dropboxWidth }, teleport ? teleportedStyle : null]"
           >
             <template v-if="filterable">
               <slot
@@ -405,6 +405,7 @@ export default {
       changeAllCheck,
       dropboxWidth,
       teleportTarget,
+      teleportedStyle,
     } = useDropdown({ mv, changeMv });
 
     return {
@@ -439,6 +440,7 @@ export default {
       changeAllCheck,
       dropboxWidth,
       teleportTarget,
+      teleportedStyle,
     };
   },
 };
@@ -592,7 +594,7 @@ export default {
   // ev-window(z-index: 700) 등 다른 floating layer 위에 떠야 한다.
   &.teleported {
     position: fixed;
-    z-index: 710;
+    z-index: 800; // Z_INDEX.POPUP: above ev-window (max 749), below message box (901)
   }
 
   ul {

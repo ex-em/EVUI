@@ -10,6 +10,7 @@ import {
 } from 'vue';
 import { getRegExp, engToKor, korToEng } from 'korean-regexp';
 import { resolveTeleportTarget } from '@/common/utils.teleport';
+import Z_INDEX from '@/common/zIndex';
 
 export const useModel = () => {
   const { props, emit } = getCurrentInstance();
@@ -132,6 +133,8 @@ export const useDropdown = (param) => {
   // teleport target은 dropbox가 열리는 시점에 clickSelectInput에서 동기적으로 resolve한다.
   // (Select보다 늦게 마운트되는 target도 잡히도록 매 open 시 재평가)
   const teleportTarget = ref('body');
+  // Teleported dropdowns sit above ev-window (max 749) and below message boxes (901).
+  const teleportedStyle = { zIndex: Z_INDEX.POPUP };
 
   /**
    * 검색어 하나로 매처 목록을 만든다.
@@ -651,5 +654,6 @@ export const useDropdown = (param) => {
     changeAllCheck,
     dropboxWidth,
     teleportTarget,
+    teleportedStyle,
   };
 };

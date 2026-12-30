@@ -1,6 +1,6 @@
 <template>
   <div class="ev-menu-list">
-    <ul class="ev-menu-ul">
+    <ul class="ev-menu-ul" :style="popupStyle">
       <li
         v-for="(item, idx) in items"
         v-show="!item.hidden"
@@ -42,6 +42,7 @@
 
 <script>
 import { useMenuList } from './uses';
+import Z_INDEX from '@/common/zIndex';
 
 export default {
   name: 'EvMenuList',
@@ -86,6 +87,8 @@ export default {
       hideAll,
     } = useMenuList();
 
+    const popupStyle = { zIndex: Z_INDEX.POPUP };
+
     return {
       isExistChild,
       computedIsShow,
@@ -97,6 +100,7 @@ export default {
       handleItemClick,
       handleMouseEnter,
       hideAll,
+      popupStyle,
     };
   },
 };
@@ -117,7 +121,7 @@ export default {
   position: absolute;
   border: 1px solid #d0d0d0;
   background-color: #eeeeee;
-  z-index: 100;
+  z-index: 800; // Z_INDEX.POPUP: above ev-window (max 749), below message box (901)
 }
 
 .ev-menu-li {
