@@ -88,6 +88,61 @@ describe('HeatMap Element', () => {
       expect(item.hit).toBe(true);
       expect(item.index).toBe(0);
     });
+
+    it('xp/yp 가 null 인 셀은 w/h 가 남아 있어도 hit 이 아니다', () => {
+      const hm = createHeatMap({
+        data: [{ xp: null, yp: null, w: 100, h: 100 }],
+      });
+      expect(hm.findGraphData([40, 10]).hit).toBe(false);
+    });
+  });
+
+  describe('computeGeometry 화면 밖 셀 좌표 정리 (#2432)', () => {
+    const makeGeomHeatMap = () => createHeatMap({
+      show: true,
+      xAxisIndex: 0,
+      yAxisIndex: 0,
+      labels: { x: ['A', 'B', 'C'], y: ['r1'] },
+      size: { w: 0, h: 0 },
+      stroke: { show: false, lineWidth: 0 },
+      getItemInfo: () => ({ show: true, opacity: 1, dataColor: '#fff', id: 'c#0' }),
+      data: [
+        // 이전 렌더에서 화면 밖으로 밀려난 셀: 예전 좌표가 남아 있는 상태
+        { x: 'A', y: 'r1', o: 10, xp: 0, yp: 20, w: 40, h: 20 },
+        { x: 'B', y: 'r1', o: 20, xp: null, yp: null, w: 0, h: 0 },
+        { x: 'C', y: 'r1', o: 30, xp: null, yp: null, w: 0, h: 0 },
+      ],
+    });
+    const param = {
+      chartRect: { x1: 0, x2: 300, y1: 0, y2: 200, chartWidth: 300, chartHeight: 200 },
+      labelOffset: { left: 0, right: 0, top: 0, bottom: 0 },
+      selectItem: {},
+      axesSteps: {
+        x: [{ oriSteps: 3, graphMin: 0, graphMax: 3, minIndex: 1, maxIndex: 2 }],
+        y: [{ oriSteps: 1, graphMin: 0, graphMax: 1 }],
+      },
+    };
+
+    it('보이는 구간 밖으로 나간 셀의 이전 좌표를 지운다', () => {
+      const hm = makeGeomHeatMap();
+      hm.computeGeometry(param);
+      // A 는 minIndex(1) 밖이므로 이전 xp/yp/w/h 가 남으면 안 된다.
+      expect(hm.data[0].xp).toBe(null);
+      expect(hm.data[0].yp).toBe(null);
+      expect(hm.data[0].w).toBe(0);
+      expect(hm.data[0].h).toBe(0);
+      // 보이는 셀 C 는 좌표가 새로 계산된다.
+      expect(hm.data[2].xp).not.toBe(null);
+      expect(hm.data[2].yp).not.toBe(null);
+    });
+
+    it('정리 후 첫 칸을 클릭하면 화면 밖 셀이 아니라 보이는 셀이 반환된다', () => {
+      const hm = makeGeomHeatMap();
+      hm.computeGeometry(param);
+      const item = hm.findGraphData([200, 50]);
+      expect(item.hit).toBe(true);
+      expect(item.data.o).toBe(30);
+    });
   });
 });
 

@@ -213,6 +213,23 @@ describe('annotation.resolver', () => {
       });
     });
 
+    it('hides bar annotation when index is outside visibleStartIndex/filteredCount window (#2432)', () => {
+      const scrolledCtx = {
+        seriesList: {
+          bars: {
+            type: 'bar',
+            data: Array.from({ length: 4 }, (_, i) => ({ xp: 10, yp: 10, w: 20, h: -20, idx: i })),
+            visibleStartIndex: 2,
+            filteredCount: 2,
+          },
+        },
+      };
+      const inside = { position: { type: 'series', seriesId: 'bars', location: 2 } };
+      const outside = { position: { type: 'series', seriesId: 'bars', location: 1 } };
+      expect(resolveAnchor(inside, scrolledCtx).isVisible).toBe(true);
+      expect(resolveAnchor(outside, scrolledCtx).isVisible).toBe(false);
+    });
+
     it('non-bar box (heatMap) still anchors to cell center', () => {
       const hmCtx = {
         seriesList: { cells: { type: 'heatMap', data: [{ xp: 10, yp: 10, w: 20, h: 20 }] } },

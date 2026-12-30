@@ -265,6 +265,13 @@ class HeatMap {
     this.data.forEach((item, index) => {
       const axisLineWidth = 1;
 
+      // 스크롤 등으로 화면 밖으로 나간 셀의 이전 좌표가 남지 않도록 매번 지운다.
+      // (findGraphData 가 화면 밖 셀의 이전 박스를 hit 으로 잡던 문제)
+      item.xp = null;
+      item.yp = null;
+      item.w = 0;
+      item.h = 0;
+
       let xp = this.calculateXY('x', item.x, xsp, minmaxX);
       let yp = this.calculateXY('y', item.y, ysp, minmaxY);
       let w = this.size.w;
@@ -737,6 +744,10 @@ class HeatMap {
 
     const itemIndex = gdata.findIndex((data) => {
       const { xp: x, yp: y, w: wSize, h: hSize } = data;
+
+      if (x === null || x === undefined || y === null || y === undefined) {
+        return false;
+      }
 
       return x <= xp && xp <= x + wSize && y <= yp && yp <= y + hSize;
     });

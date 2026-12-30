@@ -152,6 +152,14 @@ export function resolveAnchor(annotation, ctx) {
     if (!pt || pt.xp == null || pt.yp == null) {
       return hidden;
     }
+    // 막대처럼 보이는 구간만 기하를 다시 계산하는 시리즈는 이전 좌표가 남는다.
+    // 어노테이션은 시리즈가 보고한 가시 인덱스 창(visibleStartIndex/filteredCount) 밖이면 숨긴다.
+    if (Number.isFinite(series.visibleStartIndex) && Number.isFinite(series.filteredCount)) {
+      const visibleEnd = series.visibleStartIndex + series.filteredCount;
+      if (idx < series.visibleStartIndex || idx >= visibleEnd) {
+        return hidden;
+      }
+    }
     // 기준점은 시리즈 타입에 따라 다르게 잡는다(xp/yp 는 박스형의 좌상단 코너, w/h 는 부호 포함 크기).
     //  - bar : 막대의 '값 끝 가장자리 중심'(카테고리축 중앙 + 값축 막대 끝). isHorizontal 로 값축 판별.
     //  - 그 외 박스형(heatMap 등) : 셀 중심(xp+w/2, yp+h/2)
