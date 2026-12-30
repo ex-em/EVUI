@@ -848,3 +848,79 @@ describe('element.line geometry 메모이즈 (Step 1)', () => {
     expect(data[1].yp).toBeLessThan(30); // 재계산되어 y=90 반영
   });
 });
+
+describe('element.line fill 경계 (#2427)', () => {
+  const makeFillCtx = () => {
+    const cmds = [];
+    const noop = () => {};
+    return {
+      cmds,
+      save: noop,
+      restore: noop,
+      beginPath: noop,
+      closePath: noop,
+      stroke: noop,
+      fill: noop,
+      setLineDash: noop,
+      arc: noop,
+      fillRect: noop,
+      createLinearGradient: () => ({ addColorStop: noop }),
+      moveTo(x, y) {
+        cmds.push(['moveTo', x, y]);
+      },
+      lineTo(x, y) {
+        cmds.push(['lineTo', x, y]);
+      },
+    };
+  };
+  const makeLine = (data) => {
+    const line = new Line('s0', { fill: true, point: false }, 0);
+    line.data = data;
+    line.xAxisIndex = 0;
+    line.yAxisIndex = 0;
+    line.interpolation = 'none';
+    line.combo = false;
+    line.isExistGrp = false;
+    line.fill = true;
+    line.point = false;
+    line.show = true;
+    return line;
+  };
+  const param = (ctx, yMin, yMax) => ({
+    ctx,
+    chartRect: { x1: 0, x2: 100, y1: 0, y2: 100, chartWidth: 100, chartHeight: 100 },
+    labelOffset: { left: 0, right: 0, top: 0, bottom: 0 },
+    axesSteps: { x: [{ graphMin: 0, graphMax: 4 }], y: [{ graphMin: yMin, graphMax: yMax }] },
+    isBrush: true,
+  });
+
+  it('0 을 포함하지 않는 양수 축에서 채우기는 그림 영역 아래쪽에서 끝난다', () => {
+    const data = [
+      { x: 0, y: 100, o: 100 },
+      { x: 1, y: 130, o: 130 },
+      { x: 2, y: 110, o: 110 },
+    ];
+    const ctx = makeFillCtx();
+    makeLine(data).draw(param(ctx, 100, 150));
+    const ys = ctx.cmds.filter((c) => c[0] === 'lineTo').map((c) => c[2]);
+    expect(ys.length).toBeGreaterThan(0);
+    expect(ys.every((y) => Number.isFinite(y))).toBe(true);
+    expect(Math.max(...ys)).toBe(100);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('음수만 있는 축에서 채우기는 그림 영역 위쪽을 넘지 않는다', () => {
+    const data = [
+      { x: 0, y: -150, o: -150 },
+      { x: 1, y: -100, o: -100 },
+      { x: 2, y: -120, o: -120 },
+    ];
+    const ctx = makeFillCtx();
+    makeLine(data).draw(param(ctx, -150, -100));
+    const ys = ctx.cmds.filter((c) => c[0] === 'lineTo').map((c) => c[2]);
+    expect(ys.length).toBeGreaterThan(0);
+    expect(ys.every((y) => Number.isFinite(y))).toBe(true);
+    expect(Math.min(...ys)).toBe(0);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(100);
+  });
+});
