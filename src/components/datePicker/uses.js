@@ -1,6 +1,18 @@
 import { ref, reactive, computed, watch, nextTick, getCurrentInstance } from 'vue';
 import { getChangedValueByTimeFormat, getLastDateOfMonth } from '../calendar/uses';
 
+// 날짜 문자열('YYYY-MM-DD'/'YYYY-MM-DD HH:MI:SS')을 로컬 0시 기준 Date로 바꾼다.
+const parseDateLocal = (value) => {
+  if (value instanceof Date) return value;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return new Date(
+      trimmed.includes(' ') ? trimmed.replace(' ', 'T') : `${trimmed}T00:00:00`,
+    );
+  }
+  return new Date(value);
+};
+
 const dateReg = new RegExp(/[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])/);
 const dateTimeReg = new RegExp(
   /[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1]) (2[0-3]|[01][0-9]):[0-5][0-9]:[0-5][0-9]/,
@@ -93,15 +105,30 @@ export const useModel = () => {
       return +date <= lastDateOfMonth && year >= new Date(0).getFullYear();
     };
 
+    const disabledDate = props.options?.disabledDate;
+    const isDisabled = (value, index) => {
+      if (!disabledDate) return false;
+      const fn = Array.isArray(disabledDate) ? disabledDate[index] : disabledDate;
+      return typeof fn === 'function' ? !!fn(parseDateLocal(value)) : false;
+    };
+
     let isValid = true;
     if (props.mode === 'date') {
-      isValid = dateRule(curr) && checkValidDate(curr);
+      isValid = dateRule(curr) && checkValidDate(curr) && !isDisabled(curr, 0);
     } else if (props.mode === 'dateTime') {
-      isValid = dateTimeRule(curr) && checkValidDate(curr);
+      isValid = dateTimeRule(curr) && checkValidDate(curr) && !isDisabled(curr, 0);
     } else if (props.mode === 'dateRange') {
-      isValid = curr.every((value) => dateRule(value) && checkValidDate(value));
+      isValid =
+        curr.every((value) => dateRule(value) && checkValidDate(value)) &&
+        !isDisabled(curr[0], 0) &&
+        !isDisabled(curr[1], 1) &&
+        parseDateLocal(curr[0]) <= parseDateLocal(curr[1]);
     } else if (props.mode === 'dateTimeRange') {
-      isValid = curr.every((value) => dateTimeRule(value) && checkValidDate(value));
+      isValid =
+        curr.every((value) => dateTimeRule(value) && checkValidDate(value)) &&
+        !isDisabled(curr[0], 0) &&
+        !isDisabled(curr[1], 1) &&
+        parseDateLocal(curr[0]) <= parseDateLocal(curr[1]);
     }
 
     if (isValid) {
