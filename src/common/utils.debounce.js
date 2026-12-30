@@ -80,7 +80,7 @@ function debounce(func, wait, options) {
   let trailing = true;
 
   // Bypass `requestAnimationFrame` by explicitly setting `wait=0`.
-  const useRAF = !wait && wait !== 0 && typeof root.requestAnimationFrame === 'function';
+  const useRAF = !wait && wait !== 0 && typeof globalThis.requestAnimationFrame === 'function';
 
   if (typeof func !== 'function') {
     throw new TypeError('Expected a function');
@@ -105,15 +105,15 @@ function debounce(func, wait, options) {
 
   function startTimer(pendingFunc, wait) {
     if (useRAF) {
-      window.cancelAnimationFrame(timerId);
-      return window.requestAnimationFrame(pendingFunc);
+      globalThis.cancelAnimationFrame(timerId);
+      return globalThis.requestAnimationFrame(pendingFunc);
     }
     return setTimeout(pendingFunc, wait);
   }
 
   function cancelTimer(id) {
     if (useRAF) {
-      return window.cancelAnimationFrame(id);
+      return globalThis.cancelAnimationFrame(id);
     }
     clearTimeout(id);
   }

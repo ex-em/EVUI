@@ -191,6 +191,31 @@ describe('utils.debounce', () => {
     });
   });
 
+  describe('omitted wait (requestAnimationFrame path)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('uses globalThis.requestAnimationFrame instead of an undefined root', () => {
+      const frameCallbacks = [];
+      const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+        frameCallbacks.push(cb);
+        return frameCallbacks.length;
+      });
+      vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {});
+
+      const func = vi.fn();
+      const debounced = debounce(func);
+
+      debounced('first');
+      expect(raf).toHaveBeenCalled();
+      expect(func).not.toHaveBeenCalled();
+
+      frameCallbacks[0](0);
+      expect(func).toHaveBeenCalledWith('first');
+    });
+  });
+
   describe('error handling', () => {
     it('should throw TypeError if func is not a function', () => {
       expect(() => debounce('not a function', 100)).toThrow(TypeError);

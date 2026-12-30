@@ -24,13 +24,8 @@ EVUI 컴포넌트(차트·그리드·트리그리드·슬라이더·인풋넘버
 - **debounce**: lodash debounce 포팅(default export). `leading`/`trailing`/`maxWait` 옵션, `cancel()`/`flush()`/`pending()` 메서드 제공. 마지막 인자·this 보존, 반환값은 마지막 실행 결과.
 - **throttle**: lodash throttle 포팅(default export). 내부적으로 `debounce(func, wait, { leading, maxWait: wait, trailing })`에 위임. 기본 leading=true, trailing=true.
 
-### 컴포넌트 트리 탐색 (emitter.js / utils.tree.js / utils.js 일부) — 현재 소비자 없음
-- **상향 이벤트 디스패치**: `emitter.js` — 옵션 API mixin. `dispatch(componentName, eventName, params)`가 `$parent` 체인에서 이름이 일치하는 조상을 찾아 `$emit`.
-- **상향 컴포넌트 탐색**: `utils.tree.js`의 `findComponentUpward(context, componentName)` — 단일 이름 또는 이름 배열로 조상 탐색. `utils.js`의 `getMatchedComponentUpward`도 동일 목적(단일 이름 전용).
-- **하향 컴포넌트 탐색**: `utils.js`의 `getMatchedComponentsDownward` — `context.$children` 재귀 탐색. `$children`은 Vue 3에서 제거된 API다. [NEEDS CLARIFICATION: 위 "현재 소비자 없음" 유틸들(트리 탐색·컬럼 크기)은 src/·docs/ 어디에서도 import되지 않는다. Vue 2 잔재로 보이는데 유지/제거 정책은?]
-
-### 테이블 컬럼 크기 (utils.table.js) — 현재 소비자 없음
-- **컬럼 크기 유틸**: default export 객체 — `quantity`(getQuantity와 유사하나 음수 미허용·실패 시 undefined), `numberToPixel`(`%`는 유지, 그 외 px 문자열), `isPercentValue`(문자열 끝 `%` 판정), `checkColSize`(min/max 클램프).
+### Vue 2 포팅 잔재 제거 (정책)
+- 소비자 없는 Vue 2 시대 유틸(`utils.js`의 `getMatchedComponentsDownward`/`getMatchedComponentUpward`, `utils.table.js`, `utils.tree.js`, `emitter.js`)은 제거한다. 남겨 둘 이유가 생기면 Vue 3 API(`$parent`/provide-inject) 기준으로 다시 구현한다.
 
 ## Business Rules
 
@@ -38,10 +33,9 @@ EVUI 컴포넌트(차트·그리드·트리그리드·슬라이더·인풋넘버
 - `convertToPercent`/`convertToValue`의 반환 타입은 혼합이다: 정상 경로는 `toFixed(2)` **문자열**, 0/비유효 경로는 **숫자 0**. `numberWithComma`는 비유효 시 **boolean false**. 소비자는 이 타입 혼합을 전제로 동작한다.
 - `bnDivide(n, 0)`은 `Infinity`를 반환한다(bignumber.js 동작 그대로, 예외 없음).
 - `throttle`은 독립 구현이 아니라 `debounce(maxWait=wait)` 위임이다. debounce의 동작 변경은 throttle에 그대로 전파된다.
-- `utils.debounce.js`에서 `wait`를 생략(undefined)하면 rAF 경로 판정식이 `root.requestAnimationFrame`을 참조하는데 `root`는 모듈 내 어디에도 정의돼 있지 않다. 현재 저장소의 모든 호출부(tooltip 200ms, interaction 30ms, throttle 경유)는 wait를 명시해 이 경로에 진입하지 않는다. [NEEDS CLARIFICATION: wait 생략 호출 시 ReferenceError가 나는 lodash 포팅 잔재다. rAF 경로를 살릴지(globalThis로 수정) 제거할지?]
-- `getMatchedComponentsDownward`는 재귀 분기에서 `result.concat(...)`의 반환값을 버려 자손 깊이 2 이상의 매칭 결과가 유실된다(미사용 함수라 현재 발현 없음).
+- `utils.debounce.js`에서 `wait`를 생략(undefined)하면 `globalThis.requestAnimationFrame`이 있는 환경에서는 rAF 경로를 사용하고, 없으면 `setTimeout(..., 0)`으로 폴백한다(`root` 미정의 ReferenceError를 제거).
 - `utils.js`는 window가 없는 worker 컨텍스트에서 import 시점 에러 없이 로드돼야 한다(모듈 최상위는 `globalThis`만 참조; `mobileCheck`의 navigator/window 접근은 호출 시점으로 한정).
-- 이 도메인은 Vue 모듈을 import하지 않는다. 단 트리 탐색 유틸(dispatch/findComponentUpward/getMatchedComponentsDownward)은 Vue 인스턴스 형태(`$parent`/`$options`/`$children`)를 인자로 가정한다.
+- 이 도메인은 Vue 모듈을 import하지 않는다. Vue 인스턴스를 인자로 가정하는 유틸은 없다.
 
 ## Acceptance Criteria
 
@@ -49,8 +43,7 @@ EVUI 컴포넌트(차트·그리드·트리그리드·슬라이더·인풋넘버
 - `bnPlus(0.1, 0.2) === 0.3`, `bnFloor(3.999, 2) === 3.99`(내림, 반올림 아님)를 만족한다.
 - debounce는 wait 내 연속 호출 시 1회만(trailing) 실행되고 마지막 인자를 사용하며, `cancel()` 후 미실행·`flush()` 즉시 실행·`pending()` 상태 보고가 동작한다. func이 함수가 아니면 TypeError.
 - throttle은 기본 leading 즉시 실행 + wait당 최대 1회이며, `{ leading: false }`/`{ trailing: false }` 옵션이 동작한다.
-- `getQuantity('invalid')`는 null, `tableUtils.quantity('abc')`는 undefined를 반환한다(두 파서의 실패 반환값이 다름).
-- emitter.js와 utils.tree.js는 자동 테스트가 없다(수동 확인 대상 아님 — 소비자 없음).
+- `getQuantity('invalid')`는 null을 반환한다.
 
 ## Architecture
 
@@ -61,23 +54,17 @@ src/common/
 ├── utils.js            (독립, globalThis만 참조)
 ├── utils.bignumber.js ──▶ bignumber.js (외부 패키지)
 ├── utils.debounce.js   (독립, lodash 포팅)
-├── utils.throttle.js ──▶ utils.debounce.js
-├── utils.table.js      (독립, 소비자 없음)
-├── utils.tree.js       (독립, 소비자 없음)
-└── emitter.js          (독립 mixin, 소비자 없음)
+└── utils.throttle.js ──▶ utils.debounce.js
 ```
 
 ## File Structure
 
 | 파일 | 역할 |
 |------|------|
-| utils.js | 숫자 판정/포맷/비율/단위배수, 크기 파싱, Console 래퍼, mobileCheck, (미사용) 컴포넌트 상·하향 탐색 |
+| utils.js | 숫자 판정/포맷/비율/단위배수, 크기 파싱, Console 래퍼, mobileCheck |
 | utils.bignumber.js | bignumber.js 래퍼 — bnPlus/bnMinus/bnMultiply/bnDivide/bnFloor/toBigNumber |
 | utils.debounce.js | lodash debounce 포팅 (cancel/flush/pending 지원) |
 | utils.throttle.js | lodash throttle 포팅 — debounce(maxWait=wait) 위임 |
-| utils.table.js | 테이블 컬럼 크기 유틸(quantity/numberToPixel/isPercentValue/checkColSize) — 소비자 없음 |
-| utils.tree.js | findComponentUpward(이름 배열 지원 조상 탐색) — 소비자 없음 |
-| emitter.js | dispatch mixin(조상 컴포넌트로 $emit) — 소비자 없음 |
 
 ## Dependencies
 
@@ -99,13 +86,12 @@ src/common/
 | utils.js — checkNullAndUndefined | chart: element.heatmap, plugins.scrollbar |
 | utils.js — getQuantity | chart: uses.js |
 | utils.js — getPrecision | inputNumber: uses.js |
-| utils.js — getSize, convertToValue, getMatchedComponents* | 소비자 없음 (spec 테스트만) |
+| utils.js — getSize, convertToValue | 소비자 없음 (spec 테스트만) |
 | utils.bignumber.js — bnPlus/bnMinus | chart: scale.step |
 | utils.bignumber.js — bnPlus/bnDivide/bnFloor | grid: GridSummary.vue |
 | utils.bignumber.js — toBigNumber/bnMultiply | 외부 소비자 없음 |
 | utils.debounce.js | chart: plugins.tooltip (`tooltip.debouncedHide` 옵션 시 200ms) / utils.throttle.js 내부 |
 | utils.throttle.js | chart: plugins.interaction (`tooltip.throttledMove` 옵션 시 30ms) / docs: ResizableWrapper.vue |
-| emitter.js, utils.table.js, utils.tree.js | 소비자 없음 |
 
 ## Glossary
 
