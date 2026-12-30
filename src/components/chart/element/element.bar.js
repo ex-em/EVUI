@@ -160,57 +160,67 @@ class Bar {
         }
 
         if (isHorizontal) {
-          const barValue = item.b ? item.o : item.x;
-          // displayOverflow 가 켜졌을 때만 graphMax 초과 값을 경계로 clamp, 꺼지면 raw → null(숨김).
-          // draw(래스터) 와 동일한 좌표 의미를 유지해 hit-test 기하가 일치하도록 한다.
-          const drawValue =
-            param.displayOverflow && barValue > minmaxX.graphMax ? minmaxX.graphMax : barValue;
-          w = Canvas.calculateX(
-            drawValue,
-            minmaxX.graphMin,
-            minmaxX.graphMax,
-            xArea,
-            -xZeroPosition,
-          );
-
           if (item.b) {
-            // stack-base 위치는 raw 유지 (세그먼트 값만 clamp).
-            x = Canvas.calculateX(
+            // 누적 구간: (b + o) 위치에서 b 위치를 뺀 두께. 축 경계를 넘는 구간은 경계에서 자른다.
+            const seg = this.calculateStackSegment(
               item.b,
+              item.o,
               minmaxX.graphMin,
               minmaxX.graphMax,
               xArea,
               xsp - xZeroPosition,
+              true,
+            );
+            x = seg.base;
+            w = seg.thickness;
+          } else {
+            const barValue = item.x;
+            // displayOverflow 가 켜졌을 때만 graphMax 초과 값을 경계로 clamp, 꺼지면 raw → null(숨김).
+            // draw(래스터) 와 동일한 좌표 의미를 유지해 hit-test 기하가 일치하도록 한다.
+            const drawValue =
+              param.displayOverflow && barValue > minmaxX.graphMax ? minmaxX.graphMax : barValue;
+            w = Canvas.calculateX(
+              drawValue,
+              minmaxX.graphMin,
+              minmaxX.graphMax,
+              xArea,
+              -xZeroPosition,
             );
           }
 
+          const barValue = item.b ? item.o : item.x;
           const minimumBarWidth = barValue > 0 ? -1 : 1;
           // w === null 은 axis range 밖이라는 신호이므로 minimumBarWidth 보정에서 제외한다.
           w = barValue && w !== null && Math.abs(w) === 0 ? minimumBarWidth : w;
         } else {
-          const barValue = item.b ? item.o : item.y;
-          const drawValue =
-            param.displayOverflow && barValue > minmaxY.graphMax ? minmaxY.graphMax : barValue;
-          h = Canvas.calculateY(
-            drawValue,
-            minmaxY.graphMin,
-            minmaxY.graphMax,
-            yArea,
-            -yZeroPosition,
-          );
-
           if (item.b) {
-            // stack-base 위치는 raw 유지 (세그먼트 값만 clamp).
-            y = Canvas.calculateY(
+            const seg = this.calculateStackSegment(
               item.b,
+              item.o,
               minmaxY.graphMin,
               minmaxY.graphMax,
               yArea,
               ysp - yZeroPosition,
+              false,
+            );
+            y = seg.base;
+            h = seg.thickness;
+          } else {
+            const barValue = item.y;
+            const drawValue =
+              param.displayOverflow && barValue > minmaxY.graphMax ? minmaxY.graphMax : barValue;
+            h = Canvas.calculateY(
+              drawValue,
+              minmaxY.graphMin,
+              minmaxY.graphMax,
+              yArea,
+              -yZeroPosition,
             );
           }
 
+          const barValue = item.b ? item.o : item.y;
           const minimumBarHeight = barValue > 0 ? -1 : 1;
+          // h === null 은 axis range 밖이라는 신호이므로 minimumBarHeight 보정에서 제외한다.
           h = barValue && h !== null && Math.abs(h) === 0 ? minimumBarHeight : h;
         }
 
@@ -350,54 +360,62 @@ class Bar {
         // displayOverflow 가 켜졌을 때만 값 축(horizontal: X, vertical: Y) graphMax 초과 값을
         // 경계로 clamp 해 막대를 경계까지 그린다. 꺼져 있으면 raw → calculateX/Y 가 null 반환 → 숨김.
         if (isHorizontal) {
-          const barValue = item.b ? item.o : item.x;
-          const drawValue =
-            displayOverflow && barValue > minmaxX.graphMax ? minmaxX.graphMax : barValue;
-          w = Canvas.calculateX(
-            drawValue,
-            minmaxX.graphMin,
-            minmaxX.graphMax,
-            xArea,
-            -xZeroPosition,
-          );
-
           if (item.b) {
-            // stack-base 위치는 raw 유지 (세그먼트 값만 clamp).
-            x = Canvas.calculateX(
+            const seg = this.calculateStackSegment(
               item.b,
+              item.o,
               minmaxX.graphMin,
               minmaxX.graphMax,
               xArea,
               xsp - xZeroPosition,
+              true,
+            );
+            x = seg.base;
+            w = seg.thickness;
+          } else {
+            const barValue = item.x;
+            const drawValue =
+              displayOverflow && barValue > minmaxX.graphMax ? minmaxX.graphMax : barValue;
+            w = Canvas.calculateX(
+              drawValue,
+              minmaxX.graphMin,
+              minmaxX.graphMax,
+              xArea,
+              -xZeroPosition,
             );
           }
 
+          const barValue = item.b ? item.o : item.x;
           const minimumBarWidth = barValue > 0 ? -1 : 1;
           // w === null 은 axis range 밖이라는 신호이므로 minimumBarWidth 보정에서 제외한다.
           w = barValue && w !== null && Math.abs(w) === 0 ? minimumBarWidth : w;
         } else {
-          const barValue = item.b ? item.o : item.y;
-          const drawValue =
-            displayOverflow && barValue > minmaxY.graphMax ? minmaxY.graphMax : barValue;
-          h = Canvas.calculateY(
-            drawValue,
-            minmaxY.graphMin,
-            minmaxY.graphMax,
-            yArea,
-            -yZeroPosition,
-          );
-
           if (item.b) {
-            // stack-base 위치는 raw 유지 (세그먼트 값만 clamp).
-            y = Canvas.calculateY(
+            const seg = this.calculateStackSegment(
               item.b,
+              item.o,
               minmaxY.graphMin,
               minmaxY.graphMax,
               yArea,
               ysp - yZeroPosition,
+              false,
+            );
+            y = seg.base;
+            h = seg.thickness;
+          } else {
+            const barValue = item.y;
+            const drawValue =
+              displayOverflow && barValue > minmaxY.graphMax ? minmaxY.graphMax : barValue;
+            h = Canvas.calculateY(
+              drawValue,
+              minmaxY.graphMin,
+              minmaxY.graphMax,
+              yArea,
+              -yZeroPosition,
             );
           }
 
+          const barValue = item.b ? item.o : item.y;
           const minimumBarHeight = barValue > 0 ? -1 : 1;
           // h === null 은 axis range 밖이라는 신호이므로 minimumBarHeight 보정에서 제외한다.
           h = barValue && h !== null && Math.abs(h) === 0 ? minimumBarHeight : h;
@@ -811,6 +829,41 @@ class Bar {
    * @param {number} bArea - available bar area
    * @returns {number} calculated size
    */
+  /**
+   * Compute the base position and thickness of one stacked bar segment.
+   * The thickness is the screen distance between the top (b + o) and the base (b).
+   * Segments that cross the axis range are clipped to the axis boundary.
+   * Segments completely outside the axis return null.
+   * @param {number} b          stack base value
+   * @param {number} o          segment value (signed thickness in data units)
+   * @param {number} graphMin   axis min
+   * @param {number} graphMax   axis max
+   * @param {number} area       axis pixel length
+   * @param {number} startPoint start point for position calculation
+   * @param {boolean} horizontal horizontal bar flag
+   * @returns {{base: number|null, thickness: number|null}}
+   */
+  calculateStackSegment(b, o, graphMin, graphMax, area, startPoint, horizontal) {
+    const top = b + o;
+    const low = Math.min(b, top);
+    const high = Math.max(b, top);
+
+    if (high < graphMin || low > graphMax) {
+      return { base: null, thickness: null };
+    }
+
+    const clamp = (v) => Math.min(Math.max(v, graphMin), graphMax);
+    const calc = horizontal ? Canvas.calculateX : Canvas.calculateY;
+    const base = calc(clamp(b), graphMin, graphMax, area, startPoint);
+    const end = calc(clamp(top), graphMin, graphMax, area, startPoint);
+
+    if (base === null || end === null) {
+      return { base: null, thickness: null };
+    }
+
+    return { base, thickness: end - base };
+  }
+
   calculateBarSize(thickness, bArea) {
     if (typeof thickness === 'string' && /[0-9]+px/.test(thickness)) {
       return Math.min(bArea, Number(thickness.replace('px', '')));
