@@ -147,9 +147,7 @@ export default {
         }
       }
 
-      if (treeNodeData.value.length) {
-        flattenChildren(treeNodeData.value[0]);
-      }
+      treeNodeData.value.forEach((root) => flattenChildren(root));
       return flatTree;
     }
 

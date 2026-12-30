@@ -65,4 +65,31 @@ describe('EvTree Component', () => {
       expect(EvTree.props.contextMenuItems.default()).toEqual([]);
     });
   });
+
+  describe('다중 루트 데이터 (#2321)', () => {
+    const multiRootData = [
+      { title: 'R1', value: 'r1', expand: true, children: [{ title: 'c1', value: 'c1' }] },
+      { title: 'R2', value: 'r2', expand: true, children: [{ title: 'x1', value: 'x1' }] },
+    ];
+
+    it('두 번째 루트 노드를 클릭해도 click-node가 emit된다', async () => {
+      const wrapper = mount(EvTree, { props: { data: multiRootData } });
+      const titles = wrapper.findAll('.ev-tree-title');
+      expect(titles.map((t) => t.text())).toEqual(['R1', 'c1', 'R2', 'x1']);
+      await titles[2].trigger('click');
+      expect(wrapper.emitted('click-node').at(-1)).toEqual([{ title: 'R2', value: 'r2' }]);
+      await titles[3].trigger('click');
+      expect(wrapper.emitted('click-node').at(-1)).toEqual([{ title: 'x1', value: 'x1' }]);
+    });
+
+    it('두 번째 루트의 자식 클릭도 이전 선택을 해제한다', async () => {
+      const wrapper = mount(EvTree, { props: { data: multiRootData } });
+      const titles = wrapper.findAll('.ev-tree-title');
+      await titles[0].trigger('click');
+      expect(wrapper.findAll('.ev-tree-title-selected').length).toBe(1);
+      await titles[2].trigger('click');
+      expect(wrapper.findAll('.ev-tree-title-selected').length).toBe(1);
+      expect(wrapper.findAll('.ev-tree-title')[2].classes()).toContain('ev-tree-title-selected');
+    });
+  });
 });
