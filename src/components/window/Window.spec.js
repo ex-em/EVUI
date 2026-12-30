@@ -140,4 +140,18 @@ describe('EvWindow Component', () => {
       expect(EvWindow.props.fullscreen.default).toBe(false);
     });
   });
+
+  describe('hideScroll 스크롤 잠금 (#2411)', () => {
+    it('창을 연 채 언마운트하면 body 스크롤 잠금이 풀린다', async () => {
+      const wrapper = mount(EvWindow, {
+        props: { visible: false, hideScroll: true },
+        ...globalStubs,
+      });
+      await wrapper.setProps({ visible: true });
+      expect(document.body.classList.contains('ev-window-scroll-lock')).toBe(true);
+      wrapper.unmount();
+      expect(document.body.classList.contains('ev-window-scroll-lock')).toBe(false);
+      expect(document.body.style.paddingRight).toBe('');
+    });
+  });
 });

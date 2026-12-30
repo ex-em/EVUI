@@ -151,7 +151,7 @@ const useModel = () => {
         }
         bodyElem.classList.add('ev-window-scroll-lock');
       }
-    } else if (props.hideScroll && hideScrollWindowCnt === 1) {
+    } else if (props.hideScroll && (hideScrollWindowCnt === 0 || hideScrollWindowCnt === 1)) {
       // window close
       bodyElem.style.removeProperty('padding-right');
       bodyElem.classList.remove('ev-window-scroll-lock');
@@ -159,6 +159,12 @@ const useModel = () => {
   };
 
   setBasePosition();
+
+  onBeforeUnmount(() => {
+    if (props.visible) {
+      changeBodyCls(false);
+    }
+  });
 
   watch(
     () => props.visible,
