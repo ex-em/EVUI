@@ -104,19 +104,13 @@ class Bar {
     const dArea = isHorizontal ? yArea : xArea;
     const cArea = dArea / (totalCount || 1);
 
-    let cPad;
-    const isUnableToDrawCategoryPadding = param.cPadRatio >= 1 || param.cPadRatio <= 0;
-    if (isUnableToDrawCategoryPadding) {
-      cPad = 2;
-    } else {
-      cPad = Math.max((dArea * (param.cPadRatio / 2)) / totalCount, 2);
-    }
+    const cPad = this.calculateCategoryPadding(dArea, totalCount, param.cPadRatio);
 
     let bArea;
     let w;
     let h;
 
-    bArea = cArea > cPad * 2 ? cArea - cPad * 2 : cArea;
+    bArea = cArea - cPad * 2;
     bArea = this.isExistGrp ? bArea : bArea / showSeriesCount;
 
     const size = this.calculateBarSize(thickness, bArea);
@@ -293,19 +287,13 @@ class Bar {
     const dArea = isHorizontal ? yArea : xArea;
     const cArea = dArea / (totalCount || 1);
 
-    let cPad;
-    const isUnableToDrawCategoryPadding = param.cPadRatio >= 1 || param.cPadRatio <= 0;
-    if (isUnableToDrawCategoryPadding) {
-      cPad = 2;
-    } else {
-      cPad = Math.max((dArea * (param.cPadRatio / 2)) / totalCount, 2);
-    }
+    const cPad = this.calculateCategoryPadding(dArea, totalCount, param.cPadRatio);
 
     let bArea;
     let w;
     let h;
 
-    bArea = cArea > cPad * 2 ? cArea - cPad * 2 : cArea;
+    bArea = cArea - cPad * 2;
     bArea = this.isExistGrp ? bArea : bArea / showSeriesCount;
 
     const size = this.calculateBarSize(thickness, bArea);
@@ -802,6 +790,24 @@ class Bar {
     }
 
     ctx.restore();
+  }
+
+  /**
+   * Calculate padding on each side of a category slot
+   * 칸이 양쪽 여백보다 넓지 않으면 0 이다. 폭에서 빼지 못한 여백을 위치에만 더하면 막대가 칸 중앙에서 밀린다.
+   * @private
+   * @param {number} dArea - total drawing length along the category axis
+   * @param {number} totalCount - visible category count
+   * @param {number} cPadRatio - category padding ratio
+   * @returns {number} padding in px
+   */
+  calculateCategoryPadding(dArea, totalCount, cPadRatio) {
+    const isUnableToDrawCategoryPadding = cPadRatio >= 1 || cPadRatio <= 0;
+    const cPad = isUnableToDrawCategoryPadding
+      ? 2
+      : Math.max((dArea * (cPadRatio / 2)) / totalCount, 2);
+
+    return dArea / (totalCount || 1) > cPad * 2 ? cPad : 0;
   }
 
   /**

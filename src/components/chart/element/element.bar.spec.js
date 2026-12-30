@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Bar from './element.bar';
+import tipModules from './element.tip';
 
 const createBar = (overrides = {}) => {
   const bar = Object.create(Bar.prototype);
@@ -343,6 +344,138 @@ describe('Bar Element', () => {
 
       expect(data[0].h).not.toBe(before);
       expect(Math.abs(data[0].h)).toBeGreaterThan(Math.abs(before));
+    });
+  });
+
+  describe('좁은 칸', () => {
+    const AREA = 500;
+
+    /** 같은 칸에 놓이는 시리즈들을 그리고, 각 시리즈의 좌표와 실제 fillRect 인자를 함께 돌려준다. */
+    const drawGroup = ({ count, isHorizontal, seriesCount, isExistGrp, thickness, cPadRatio = 0 }) => {
+      const valueAxis = { graphMin: 0, graphMax: 100 };
+      const categoryAxis = { graphMin: 0, graphMax: count - 1 };
+
+      return Array.from({ length: seriesCount }, (_, showIndex) => {
+        const bar = makeBar(
+          Array.from({ length: count }, (__, ix) =>
+            (isHorizontal ? { x: 50, y: ix, o: 50 } : { x: ix, y: 50, o: 50 })),
+        );
+        bar.isExistGrp = isExistGrp;
+
+        const rects = [];
+        bar.draw({
+          ...baseParam({ ...makeCtx(), fillRect: (...rect) => rects.push(rect) }),
+          chartRect: { x1: 0, x2: AREA, y1: 0, y2: AREA, chartWidth: AREA, chartHeight: AREA },
+          axesSteps: {
+            x: [isHorizontal ? valueAxis : categoryAxis],
+            y: [isHorizontal ? categoryAxis : valueAxis],
+          },
+          isHorizontal,
+          showIndex,
+          showSeriesCount: seriesCount,
+          thickness,
+          cPadRatio,
+        });
+
+        return { bar, rects };
+      });
+    };
+
+    // 카테고리 축 방향의 [시작, 끝]. 가로 막대는 아래에서 위로 쌓이므로 바닥 기준 거리로 바꾼다.
+    const getSpan = ({ xp, yp, w, h }, isHorizontal) =>
+      (isHorizontal ? [AREA - yp, AREA - (yp + h)] : [xp, xp + w]);
+
+    const slots = [
+      { count: 250, slot: '2px' },
+      { count: 144, slot: '3.47px' },
+      { count: 125, slot: '4px' },
+      { count: 122, slot: '4.10px' },
+    ];
+    const layouts = [
+      { layout: '누적', seriesCount: 1, isExistGrp: true },
+      { layout: '비누적 3개', seriesCount: 3, isExistGrp: false },
+    ];
+    const cases = [false, true].flatMap((isHorizontal) =>
+      layouts.flatMap((layout) =>
+        slots.flatMap((slot) =>
+          [0.6, 1].map((thickness) => ({
+            direction: isHorizontal ? '가로' : '세로',
+            isHorizontal,
+            thickness,
+            ...layout,
+            ...slot,
+          })))));
+
+    it.each(cases)(
+      '$direction $layout, 칸 $slot, thickness $thickness — 막대 묶음의 중심이 칸 중심과 1px 이내다',
+      (param) => {
+        const group = drawGroup(param);
+        const slotSize = AREA / param.count;
+
+        const offsets = Array.from({ length: param.count }, (_, ix) => {
+          const spans = group.map(({ bar }) => getSpan(bar.data[ix], param.isHorizontal));
+          const start = Math.min(...spans.map(([from]) => from));
+          const end = Math.max(...spans.map(([, to]) => to));
+          return Math.abs((start + end) / 2 - slotSize * (ix + 0.5));
+        });
+
+        expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
+      },
+    );
+
+    it.each(cases)(
+      '$direction $layout, 칸 $slot, thickness $thickness — 그린 사각형이 저장한 좌표와 같다',
+      (param) => {
+        drawGroup(param).forEach(({ bar, rects }) => {
+          expect(rects).toHaveLength(param.count);
+          expect(rects).toEqual(bar.data.map(({ xp, yp, w, h }) => [xp, yp, w, h]));
+        });
+      },
+    );
+
+    it.each([
+      { direction: '세로', isHorizontal: false },
+      { direction: '가로', isHorizontal: true },
+    ])('$direction 막대의 팁이 좁은 칸에서도 막대 중심과 1px 이내다', ({ isHorizontal }) => {
+      const count = 144;
+      const [{ bar }] = drawGroup({
+        count, isHorizontal, seriesCount: 1, isExistGrp: true, thickness: 0.6,
+      });
+      const lastIndex = count - 1;
+      bar.minMax = { maxDomain: lastIndex, maxDomainIndex: lastIndex, maxX: 50, maxY: 50 };
+
+      const valueAxis = { graphMin: 0, graphMax: 100 };
+      const categoryAxis = { graphMin: 0, graphMax: lastIndex };
+      const { dp } = tipModules.calculateTipInfo.call(
+        {
+          options: { horizontal: isHorizontal, displayOverflow: false },
+          chartRect: bar.chartRect,
+          labelOffset: bar.labelOffset,
+          axesSteps: {
+            x: [isHorizontal ? valueAxis : categoryAxis],
+            y: [isHorizontal ? categoryAxis : valueAxis],
+          },
+          lastTip: { pos: null, value: null, label: null },
+          scrollbar: { x: {}, y: {} },
+        },
+        bar,
+        'max',
+        null,
+      );
+
+      const { xp, yp, w, h } = bar.data[lastIndex];
+      const barCenter = isHorizontal ? yp + h / 2 : xp + w / 2;
+      expect(Math.abs(dp - barCenter)).toBeLessThanOrEqual(1);
+    });
+
+    it('칸이 4px 를 넘으면 cPadRatio 로 구한 여백을 그대로 둔다', () => {
+      // 칸 5px, 비율 0.9 → 한쪽 여백 2.25px, 막대 폭 0.5px.
+      const [{ bar }] = drawGroup({
+        count: 100, isHorizontal: false, seriesCount: 1, isExistGrp: true, thickness: 'auto', cPadRatio: 0.9,
+      });
+
+      expect(bar.data[0].xp).toBe(2);
+      expect(bar.data[0].w).toBeCloseTo(0.5);
     });
   });
 
