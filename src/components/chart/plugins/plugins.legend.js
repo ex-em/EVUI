@@ -95,7 +95,7 @@ const modules = {
     this.isHeatMapType = this.options.type === 'heatMap';
     this.useTable =
       !!this.options.legend?.table?.use &&
-      this.options.type !== 'heatmap' &&
+      this.options.type !== 'heatMap' &&
       this.options.type !== 'scatter';
     this.legendItemHeight = 18;
 
