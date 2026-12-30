@@ -47,6 +47,23 @@ const LIST_TYPE = {
 };
 
 const ONE_DAY_MS = 86400000;
+
+/**
+ * 날짜 문자열('YYYY-MM-DD' 또는 'YYYY-MM-DD HH:MI:SS')을 로컬 시간 Date로 바꾼다.
+ * 'YYYY-MM-DD'만 new Date에 넣으면 UTC 0시로 해석되어 타임존에 따라 하루가 밀리므로
+ * 달력 표시와 클릭·외부 값 검사가 같은 기준을 쓰도록 이 함수를 함께 사용한다.
+ */
+export const parseLocalDate = (value) => {
+  if (value instanceof Date) return value;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return new Date(NaN);
+    return new Date(
+      trimmed.includes(' ') ? trimmed.replace(' ', 'T') : `${trimmed}T00:00:00`,
+    );
+  }
+  return new Date(value);
+};
 const MIN_DATE_MS = +new Date('1970-01-01 00:00:00'); // javascript 객체 최소 시간
 const dateReg = new RegExp(/[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])/);
 const dateTimeReg = new RegExp(
@@ -630,14 +647,14 @@ export const useCalendarDate = (param) => {
       const timeValue = modelValue?.split(' ')[1] ?? '';
 
       // range 모드인 경우 from 날짜가 to 날짜를 넘는지 확인 || 최소 날짜보다 이전 날짜인지 확인
+      const localDate = parseLocalDate(`${currDate} ${timeValue}`.trim());
       const isInvalidDate =
         (isRangeMode &&
           !disabledDate &&
           compareFromAndToDateTime(props.mode, calendarType, currDate, selectedValue.value)) ||
-        +new Date(`${currDate} ${timeValue}`) < MIN_DATE_MS;
+        +localDate < MIN_DATE_MS;
 
-      const isDisabled =
-        (disabledDate && disabledDate(new Date(`${currDate} ${timeValue}`))) || isInvalidDate;
+      const isDisabled = (disabledDate && disabledDate(localDate)) || isInvalidDate;
 
       const index = +(calendarType !== 'main');
       const isRangeSelected =
@@ -735,7 +752,7 @@ export const useCalendarDate = (param) => {
       }
 
       const targetDateTimeValue = `${date} ${lpadToTwoDigits(hour)}:${lpadToTwoDigits(min)}:${lpadToTwoDigits(sec)}`;
-      if (disabledDateFunc && disabledDateFunc(new Date(targetDateTimeValue))) {
+      if (disabledDateFunc && disabledDateFunc(parseLocalDate(targetDateTimeValue))) {
         return true;
       }
 
@@ -1014,7 +1031,7 @@ export const useEvent = (param) => {
       disabledDate = calendarType === 'main' ? disabledDate[0] : disabledDate[1];
     }
     // 제한된 날짜는 선택할 수 없다.
-    if (disabledDate && disabledDate(new Date(CURR_DATE_STR)) && !isExistCurrDate) {
+    if (disabledDate && disabledDate(parseLocalDate(CURR_DATE_STR)) && !isExistCurrDate) {
       return;
     } else if (
       !disabledDate &&
@@ -1072,7 +1089,7 @@ export const useEvent = (param) => {
         } else if (multiType === 'week' || multiType === 'weekday') {
           const NUMBER_OF_DAYS_IN_RANGE = multiType === 'week' ? 7 : 5; // 범위 내 선택된 날짜 개수
           const DIFF_UNTIL_THE_LAST_DATE = multiType === 'week' ? 6 : 5; // 한 주의 마지막 날짜까지의 차이
-          const exactSelectedDate = new Date(`${CURR_DATE_STR} 00:00:00`);
+          const exactSelectedDate = parseLocalDate(`${CURR_DATE_STR} 00:00:00`);
           const dayOfTheWeekOfTheSelectedDate = exactSelectedDate.getDay();
           const diffFromTheLastDay = DIFF_UNTIL_THE_LAST_DATE - dayOfTheWeekOfTheSelectedDate;
           const theLastDayTime = exactSelectedDate.getTime() + ONE_DAY_MS * diffFromTheLastDay;
@@ -1091,7 +1108,7 @@ export const useEvent = (param) => {
                 moveDispCalendarMonth();
               }
             }
-            if (!disabledDate || !disabledDate(new Date(dateStr))) {
+            if (!disabledDate || !disabledDate(parseLocalDate(dateStr))) {
               selectedValue.value.unshift(dateStr);
             }
           }
@@ -1372,14 +1389,14 @@ export const useEvent = (param) => {
         currValue[0] &&
         currValue[0] !== fromDate &&
         disabledFromDate &&
-        disabledFromDate(new Date(currValue[0]))
+        disabledFromDate(parseLocalDate(currValue[0]))
       ) {
         return true;
       } else if (
         currValue[1] &&
         currValue[1] !== toDate &&
         disabledToDate &&
-        disabledToDate(new Date(currValue[1]))
+        disabledToDate(parseLocalDate(currValue[1]))
       ) {
         return true;
       } else if (
@@ -1389,8 +1406,8 @@ export const useEvent = (param) => {
         return true;
       }
     } else if (props.mode === 'dateMulti') {
-      return currValue.some((value) => disabledDate && disabledDate(new Date(value)));
-    } else if (disabledDate && disabledDate(new Date(currValue))) {
+      return currValue.some((value) => disabledDate && disabledDate(parseLocalDate(value)));
+    } else if (disabledDate && disabledDate(parseLocalDate(currValue))) {
       return true;
     }
     return false;
