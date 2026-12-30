@@ -219,7 +219,7 @@ export default {
       type: Object,
       default: () => ({
         multiType: 'date',
-        limit: 1,
+        multiDayLimit: 1,
       }),
       validator: ({ multiType, multiDayLimit, disabledDate, timeFormat }) => {
         const timeReg = new RegExp(/(HH|2[0-3]|[01][0-9]):(mm|[0-5][0-9]):(ss|[0-5][0-9])/);

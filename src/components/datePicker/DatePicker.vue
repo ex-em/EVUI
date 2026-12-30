@@ -220,8 +220,8 @@ export default {
     options: {
       type: Object,
       default: () => ({
-        type: 'date',
-        limit: 1,
+        multiType: 'date',
+        multiDayLimit: 1,
         tagShorten: false,
       }),
       validator: ({ multiType, multiDayLimit, disabledDate, tagShorten, timeFormat }) => {

@@ -118,4 +118,28 @@ describe('EvCalendar Component', () => {
       expect(EvCalendar.props.dayOfTheWeekNotation.default).toBe('abbrUpperName');
     });
   });
+
+  describe('dateMulti 기본 옵션 (#2403)', () => {
+    const cases = [
+      ['options 생략', undefined, 1],
+      ['options {}', {}, 1],
+      ["options { multiType: 'date' }", { multiType: 'date' }, 1],
+      ['options { multiDayLimit: 3 }', { multiDayLimit: 3 }, 3],
+      ["options { multiType: 'date', multiDayLimit: 3 }", { multiType: 'date', multiDayLimit: 3 }, 3],
+    ];
+
+    cases.forEach(([label, options, limit]) => {
+      it(`${label}: 날짜를 클릭하면 선택된다 (최대 ${limit}개)`, async () => {
+        const props = { modelValue: [], mode: 'dateMulti' };
+        if (options !== undefined) props.options = options;
+        const wrapper = mount(EvCalendar, { props });
+        const cells = wrapper.findAll('.ev-calendar-date-td').filter((c) => !c.classes().includes('prevMonth') && !c.classes().includes('nextMonth'));
+        const chosen = cells.slice(10, 10 + limit + 1);
+        await chosen.reduce((chain, cell) => chain.then(() => cell.trigger('click')), Promise.resolve());
+        const emitted = wrapper.emitted('update:modelValue');
+        expect(emitted).toBeTruthy();
+        expect(emitted.at(-1)[0]).toHaveLength(limit);
+      });
+    });
+  });
 });

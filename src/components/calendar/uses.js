@@ -1057,8 +1057,8 @@ export const useEvent = (param) => {
         break;
       }
       case 'dateMulti': {
-        const multiType = props.options.multiType;
-        const multiDayLimit = props.options.multiDayLimit;
+        const multiType = props.options.multiType || 'date';
+        const multiDayLimit = props.options.multiDayLimit ?? 1;
         if (multiType === 'date') {
           const selectedIdx = selectedValue.value.indexOf(CURR_DATE_STR);
           if (selectedIdx > -1) {
