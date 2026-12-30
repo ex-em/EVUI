@@ -63,6 +63,7 @@
 <script>
 import { reactive, toRefs, watch, onMounted, ref, onBeforeUnmount } from 'vue';
 import EvButton from '@/components/button/Button.vue';
+import { registerEscEntry, unregisterEscEntry } from '@/common/escStack';
 
 export default {
   name: 'EvMessageBox',
@@ -150,10 +151,13 @@ export default {
         setTimeout(props.unmount, 1000);
       }
     };
-    const keydown = (e) => {
-      if (e.keyCode === 27 && state.isShow) {
-        closeMsg();
-      }
+    const escEntry = {
+      isActive: () => state.isShow,
+      onEscape: () => {
+        if (state.isShow) {
+          closeMsg();
+        }
+      },
     };
 
     const getIconClassName = (type) => {
@@ -194,7 +198,7 @@ export default {
 
     onMounted(() => {
       setState();
-      document.addEventListener('keydown', keydown);
+      registerEscEntry(escEntry);
       if (hasFocus('messagebox')) {
         msgRef.value.focus();
       }
@@ -203,12 +207,12 @@ export default {
       () => state.isShow,
       (val) => {
         if (!val) {
-          document.removeEventListener('keydown', keydown);
+          unregisterEscEntry(escEntry);
         }
       },
     );
     onBeforeUnmount(() => {
-      document.removeEventListener('keydown', keydown);
+      unregisterEscEntry(escEntry);
     });
     return {
       closeMsg,

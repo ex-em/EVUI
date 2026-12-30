@@ -8,6 +8,7 @@ import {
   onMounted,
   onBeforeUnmount,
 } from 'vue';
+import { hasActiveEscEntry } from '@/common/escStack';
 
 // 세로 스크롤 너비
 const getVScrollWidth = () => window.innerWidth - document.documentElement.clientWidth;
@@ -739,6 +740,9 @@ const useEscCloseAndFocusable = ({ closeWin, windowRef }) => {
 
     const { code } = event;
     if (code !== 'Escape') return;
+
+    // 메시지 박스·메시지·알림이 창 위에 떠 있으면 그쪽이 ESC를 처리한다.
+    if (hasActiveEscEntry()) return;
 
     const activeWindowsSorted = getActiveWindowsOrderByZIndexAsc();
     const topActiveWindow = activeWindowsSorted[activeWindowsSorted.length - 1];

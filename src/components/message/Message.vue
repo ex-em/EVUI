@@ -30,6 +30,7 @@
 
 <script>
 import { reactive, toRefs, onMounted, onBeforeUnmount } from 'vue';
+import { registerEscEntry, unregisterEscEntry } from '@/common/escStack';
 
 export default {
   name: 'EvMessage',
@@ -96,10 +97,13 @@ export default {
         }, props.duration);
       }
     };
-    const keydown = (e) => {
-      if (e.keyCode === 27 && state.isShow) {
-        closeMsg();
-      }
+    const escEntry = {
+      isActive: () => state.isShow,
+      onEscape: () => {
+        if (state.isShow) {
+          closeMsg();
+        }
+      },
     };
     const hide = () => {
       closeMsg();
@@ -107,10 +111,10 @@ export default {
 
     onMounted(() => {
       startTimer();
-      document.addEventListener('keydown', keydown);
+      registerEscEntry(escEntry);
     });
     onBeforeUnmount(() => {
-      document.removeEventListener('keydown', keydown);
+      unregisterEscEntry(escEntry);
       clearTimer();
     });
 
