@@ -37,7 +37,20 @@ export default {
       return false;
     }
 
-    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    const normalized = hex.trim();
+    let result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(normalized);
+    if (!result) {
+      const short = /^#?([a-f\d])([a-f\d])([a-f\d])$/i.exec(normalized);
+      if (!short) {
+        return false;
+      }
+      result = [
+        short[0],
+        `${short[1]}${short[1]}`,
+        `${short[2]}${short[2]}`,
+        `${short[3]}${short[3]}`,
+      ];
+    }
 
     const r = parseInt(result[1], 16);
     const g = parseInt(result[2], 16);
@@ -63,7 +76,7 @@ export default {
         noneWhiteSpaceColorStr,
       );
     const isRGBA =
-      /^rgba[(](?:\s*0*(?:\d\d?(?:\.\d+)?(?:\s*%)?|\.\d+\s*%|100(?:\.0*)?\s*%|(?:1\d\d|2[0-4]\d|25[0-5])(?:\.\d+)?)\s*,){3}\s*0*(?:\.\d+|1?)\s*[)]$/.exec(
+      /^rgba[(](?:\s*0*(?:\d\d?(?:\.\d+)?(?:\s*%)?|\.\d+\s*%|100(?:\.0*)?\s*%|(?:1\d\d|2[0-4]\d|25[0-5])(?:\.\d+)?)\s*,){3}\s*0*(?:\.\d+|1(?:\.0+)?)?\s*[)]$/.exec(
         noneWhiteSpaceColorStr,
       );
     let result = '';

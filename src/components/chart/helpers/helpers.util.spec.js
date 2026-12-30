@@ -21,10 +21,18 @@ describe('helpers.util', () => {
       expect(Util.hexToRgb('#FfAaBb')).toBe('255,170,187');
     });
 
+    it('should expand 3-digit hex without # prefix', () => {
+      expect(Util.hexToRgb('#F00')).toBe('255,0,0');
+      expect(Util.hexToRgb('F00')).toBe('255,0,0');
+      expect(Util.hexToRgb('#0f8')).toBe('0,255,136');
+    });
+
     it('should return false for invalid/empty input', () => {
       expect(Util.hexToRgb('')).toBe(false);
       expect(Util.hexToRgb(null)).toBe(false);
       expect(Util.hexToRgb(undefined)).toBe(false);
+      expect(Util.hexToRgb('#12')).toBe(false);
+      expect(Util.hexToRgb('#1234567')).toBe(false);
     });
   });
 
@@ -43,6 +51,8 @@ describe('helpers.util', () => {
     it('should identify RGBA colors', () => {
       expect(Util.getColorStringType('rgba(255, 0, 0, 0.5)')).toBe('RGBA');
       expect(Util.getColorStringType('rgba(0,255,0,1)')).toBe('RGBA');
+      expect(Util.getColorStringType('rgba(255, 0, 0, 1.0)')).toBe('RGBA');
+      expect(Util.getColorStringType('rgba(255, 0, 0, 1.00)')).toBe('RGBA');
     });
 
     it('should return NONE for invalid colors', () => {
@@ -65,6 +75,17 @@ describe('helpers.util', () => {
     it('should convert RGB to RGBA', () => {
       expect(Util.colorStringToRgba('rgb(255, 0, 0)')).toBe('rgba(255,0,0, 1)');
       expect(Util.colorStringToRgba('rgb(255, 0, 0)', 0.5)).toBe('rgba(255,0,0, 0.5)');
+    });
+
+    it('should convert 3-digit HEX to RGBA', () => {
+      expect(Util.colorStringToRgba('#F00')).toBe('rgba(255,0,0,1)');
+      expect(Util.colorStringToRgba('#F00', 0.5)).toBe('rgba(255,0,0,0.5)');
+      expect(Util.colorStringToRgba('#0f8')).toBe('rgba(0,255,136,1)');
+    });
+
+    it('should keep color when rgba alpha has trailing zeros', () => {
+      expect(Util.colorStringToRgba('rgba(255, 0, 0, 1.0)')).toBe('rgba(255,0,0,1)');
+      expect(Util.colorStringToRgba('rgba(255, 0, 0, 1.00)')).toBe('rgba(255,0,0,1)');
     });
 
     it('should adjust opacity for RGBA', () => {

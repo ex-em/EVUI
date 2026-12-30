@@ -184,3 +184,13 @@ describe('element.heatMap overlay 분리 (draw 래스터 ↔ drawOverlay overlay
     expect(highlightCtxList).toHaveLength(0);
   });
 });
+
+describe('HeatMap Element createColorState short HEX', () => {
+  it('accepts 3-digit HEX for min and max', () => {
+    const hm = Object.create(HeatMap.prototype);
+    hm.isGradient = true;
+    hm.createColorState({ min: '#F00', max: '#00F', rangeCount: 5, error: '#000', stroke: '#fff' });
+    expect(hm.colorState[0].minColor).toEqual({ minR: '255', minG: '0', minB: '0' });
+    expect(hm.colorState[0].maxColor).toEqual({ maxR: '0', maxG: '0', maxB: '255' });
+  });
+});
