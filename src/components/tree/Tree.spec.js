@@ -65,4 +65,38 @@ describe('EvTree Component', () => {
       expect(EvTree.props.contextMenuItems.default()).toEqual([]);
     });
   });
+
+  describe('data를 새 배열로 교체 (#2389)', () => {
+    it('새 데이터의 루트와 자식이 화면에 반영되고 클릭도 새 노드를 emit한다', async () => {
+      const oldData = [
+        {
+          title: 'R1',
+          value: 'r1',
+          expand: true,
+          children: [
+            { title: 'c1', value: 'v1' },
+            { title: 'c2', value: 'v2' },
+          ],
+        },
+      ];
+      const newData = [
+        {
+          title: 'R2',
+          value: 'r2',
+          expand: true,
+          checked: true,
+          children: [
+            { title: 'x1', value: 'v1' },
+            { title: 'x2', value: 'v3' },
+          ],
+        },
+      ];
+      const wrapper = mount(EvTree, { props: { data: oldData } });
+      await wrapper.setProps({ data: newData });
+      const titles = wrapper.findAll('.ev-tree-title');
+      expect(titles.map((t) => t.text())).toEqual(['R2', 'x1', 'x2']);
+      await titles[0].trigger('click');
+      expect(wrapper.emitted('click-node').at(-1)).toEqual([{ title: 'R2', value: 'r2' }]);
+    });
+  });
 });

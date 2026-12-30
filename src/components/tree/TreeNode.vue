@@ -48,7 +48,7 @@
 </template>
 
 <script>
-import { reactive, computed } from 'vue';
+import { computed } from 'vue';
 
 export default {
   name: 'TreeNode',
@@ -82,7 +82,7 @@ export default {
     'show-context-menu': null,
   },
   setup(props, { emit }) {
-    const treeData = reactive(props.data);
+    const treeData = computed(() => props.data);
     const showExpandIcon = computed(() => props.data.children && props.data.children.length);
 
     const expandIconClasses = computed(() => {
@@ -102,15 +102,15 @@ export default {
     }
 
     function handleExpand() {
-      treeData.expand = !treeData.expand;
+      treeData.value.expand = !treeData.value.expand;
     }
 
     function clickTreeContent() {
-      if (treeData.disabled) {
+      if (treeData.value.disabled) {
         return;
       }
-      treeData.selected = !treeData.selected; // for highlighting clicked title
-      emit('click-node', treeData.nodeKey);
+      treeData.value.selected = !treeData.value.selected; // for highlighting clicked title
+      emit('click-node', treeData.value.nodeKey);
     }
 
     function emitClickedContent(nodeKey) {
@@ -118,10 +118,10 @@ export default {
     }
 
     function dblClickTreeContent() {
-      if (treeData.disabled) {
+      if (treeData.value.disabled) {
         return;
       }
-      emit('dblclick-node', treeData.nodeKey);
+      emit('dblclick-node', treeData.value.nodeKey);
     }
 
     function emitDblClickedContent(nodeKey) {
