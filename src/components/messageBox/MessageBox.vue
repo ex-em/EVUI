@@ -13,13 +13,13 @@
           :class="{
             [`type-${type}`]: !!type,
             'show-close': showClose,
-            'has-icon': !!iconClass,
+            'has-icon': !!resolvedIconClass,
             'has-title': !!title,
           }"
           tabindex="-1"
         >
-          <span v-if="iconClass" class="ev-message-box-icon">
-            <i :class="iconClass" />
+          <span v-if="resolvedIconClass" class="ev-message-box-icon">
+            <i :class="resolvedIconClass" />
           </span>
           <div class="ev-message-box-content">
             <p v-if="title" class="ev-message-box-title">
@@ -61,7 +61,7 @@
 </template>
 
 <script>
-import { reactive, toRefs, watch, onMounted, ref, onBeforeUnmount } from 'vue';
+import { reactive, toRefs, computed, watch, onMounted, ref, onBeforeUnmount } from 'vue';
 import EvButton from '@/components/button/Button.vue';
 
 export default {
@@ -133,8 +133,10 @@ export default {
 
     const state = reactive({
       isShow: true,
-      iconClass: '',
+      typeIconClass: '',
     });
+    // prop iconClass wins over the icon chosen from type
+    const resolvedIconClass = computed(() => props.iconClass || state.typeIconClass);
     const closeMsg = (btnType) => {
       if (!props.closeOnClickModal && btnType === 'modal') {
         return;
@@ -170,12 +172,11 @@ export default {
       }
     };
     const setState = () => {
-      if (props.iconClass) {
-        state.iconClass = props.iconClass;
-      } else if (props.type) {
-        state.iconClass = getIconClassName(props.type);
+      if (props.type) {
+        state.typeIconClass = getIconClassName(props.type);
       }
     };
+    setState();
 
     const hasFocus = (type) => {
       if (!props.focusable) return false;
@@ -213,6 +214,7 @@ export default {
     return {
       closeMsg,
       ...toRefs(state),
+      resolvedIconClass,
       msgRef,
       hasFocus,
     };
