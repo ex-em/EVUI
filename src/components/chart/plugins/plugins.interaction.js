@@ -1627,7 +1627,9 @@ const modules = {
       }
     }
 
+    // 툴팁을 띄울 범위(아래 snapThreshold)는 그려진 위치로, 고를 라벨은 반올림 전 위치로 정한다.
     let closestDistance = Infinity;
+    let closestLabelDistance = Infinity;
     let closestIndex = -1;
 
     // ③ per-label 유효성 검사: 매 hover sIds.some()(O(라벨×시리즈)) 대신 사전계산 mask 를 O(1) 조회한다.
@@ -1657,6 +1659,13 @@ const modules = {
             const distance = Math.abs(mousePos - labelPos);
             if (distance < closestDistance) {
               closestDistance = distance;
+            }
+
+            const labelDistance = Math.abs(
+              mousePos - Util.getLabelPosition(this.seriesList[referenceSeries], point, isHorizontal),
+            );
+            if (labelDistance < closestLabelDistance) {
+              closestLabelDistance = labelDistance;
               closestIndex = i;
             }
           }

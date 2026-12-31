@@ -936,6 +936,7 @@ class EvChart {
           thickness,
           cPadRatio,
           borderRadius,
+          pixelRatio: this.pixelRatio,
           showSeriesCount,
           showIndex,
         });
@@ -1039,6 +1040,7 @@ class EvChart {
               thickness,
               cPadRatio,
               borderRadius,
+              pixelRatio: this.pixelRatio,
               showSeriesCount,
               showIndex,
               legendHitInfo,

@@ -482,6 +482,23 @@ export default {
   },
 
   /**
+   * 커서와 비교할 라벨 축 위치를 반환한다. 막대는 박스 중심, 선은 반올림 전 좌표다.
+   * @param {object} series - 데이터 포인트가 속한 시리즈
+   * @param {object} point - 데이터 포인트 (xp, yp, w?, h?)
+   * @param {boolean} isHorizontal - 가로 차트 여부
+   * @returns {number|null|undefined}
+   */
+  getLabelPosition(series, point, isHorizontal) {
+    if (isHorizontal) {
+      return point.h ? point.yp + point.h / 2 : point.yp;
+    }
+    if (point.w) {
+      return point.xp + point.w / 2;
+    }
+    return series.getUnroundedX ? series.getUnroundedX(point) : point.xp;
+  },
+
+  /**
    * 클릭 좌표(cx, cy)에서 데이터 포인트까지의 거리²를 반환한다.
    * w/h 가 있으면 박스 외벽까지의 거리(내부면 0), 없으면 포인트까지의 유클리드 거리².
    * @param {object} data - 데이터 포인트 (xp, yp, w?, h?)

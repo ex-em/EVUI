@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Bar from './element.bar';
+import tipModules from './element.tip';
 
 const createBar = (overrides = {}) => {
   const bar = Object.create(Bar.prototype);
@@ -343,6 +344,283 @@ describe('Bar Element', () => {
 
       expect(data[0].h).not.toBe(before);
       expect(Math.abs(data[0].h)).toBeGreaterThan(Math.abs(before));
+    });
+  });
+
+  describe('좁은 칸', () => {
+    const AREA = 500;
+
+    /** 같은 칸에 놓이는 시리즈들을 그리고, 각 시리즈의 좌표와 실제 fillRect 인자를 함께 돌려준다. */
+    const drawGroup = ({
+      count, isHorizontal, seriesCount, isExistGrp, thickness, cPadRatio = 0, pixelRatio,
+      start = 0, area = AREA,
+    }) => {
+      const valueAxis = { graphMin: 0, graphMax: 100 };
+      const categoryAxis = { graphMin: 0, graphMax: count - 1 };
+
+      return Array.from({ length: seriesCount }, (_, showIndex) => {
+        const bar = makeBar(
+          Array.from({ length: count }, (__, ix) =>
+            (isHorizontal ? { x: 50, y: ix, o: 50 } : { x: ix, y: 50, o: 50 })),
+        );
+        bar.isExistGrp = isExistGrp;
+
+        const rects = [];
+        bar.draw({
+          ...baseParam({ ...makeCtx(), fillRect: (...rect) => rects.push(rect) }),
+          chartRect: {
+            x1: start, x2: start + area, y1: start, y2: start + area, chartWidth: area, chartHeight: area,
+          },
+          axesSteps: {
+            x: [isHorizontal ? valueAxis : categoryAxis],
+            y: [isHorizontal ? categoryAxis : valueAxis],
+          },
+          isHorizontal,
+          showIndex,
+          showSeriesCount: seriesCount,
+          thickness,
+          cPadRatio,
+          pixelRatio,
+        });
+
+        return { bar, rects };
+      });
+    };
+
+    // 카테고리 축 방향의 [시작, 끝]. 가로 막대는 아래에서 위로 쌓이므로 바닥 기준 거리로 바꾼다.
+    const getSpan = ({ xp, yp, w, h }, isHorizontal, start = 0, area = AREA) =>
+      (isHorizontal ? [start + area - yp, start + area - (yp + h)] : [xp - start, xp - start + w]);
+
+    const getTipPosition = (bar, { count, isHorizontal }, index) => {
+      const valueAxis = { graphMin: 0, graphMax: 100 };
+      const categoryAxis = { graphMin: 0, graphMax: count - 1 };
+      bar.minMax = { maxDomain: index, maxDomainIndex: index, maxX: 50, maxY: 50 };
+
+      return tipModules.calculateTipInfo.call(
+        {
+          options: { horizontal: isHorizontal, displayOverflow: false },
+          chartRect: bar.chartRect,
+          labelOffset: bar.labelOffset,
+          axesSteps: {
+            x: [isHorizontal ? valueAxis : categoryAxis],
+            y: [isHorizontal ? categoryAxis : valueAxis],
+          },
+          lastTip: { pos: null, value: null, label: null },
+          scrollbar: { x: {}, y: {} },
+        },
+        bar,
+        'max',
+        null,
+      ).dp;
+    };
+
+    const slots = [
+      { count: 250, slot: '2px' },
+      { count: 144, slot: '3.47px' },
+      { count: 125, slot: '4px' },
+      { count: 122, slot: '4.10px' },
+    ];
+    const layouts = [
+      { layout: '누적', seriesCount: 1, isExistGrp: true },
+      { layout: '비누적 3개', seriesCount: 3, isExistGrp: false },
+    ];
+    const cases = [false, true].flatMap((isHorizontal) =>
+      layouts.flatMap((layout) =>
+        slots.flatMap((slot) =>
+          [0.6, 1].map((thickness) => ({
+            direction: isHorizontal ? '가로' : '세로',
+            isHorizontal,
+            thickness,
+            ...layout,
+            ...slot,
+          })))));
+
+    it.each(cases)(
+      '$direction $layout, 칸 $slot, thickness $thickness — 막대 묶음의 중심이 칸 중심과 1px 이내다',
+      (param) => {
+        const group = drawGroup(param);
+        const slotSize = AREA / param.count;
+
+        const offsets = Array.from({ length: param.count }, (_, ix) => {
+          const spans = group.map(({ bar }) => getSpan(bar.data[ix], param.isHorizontal));
+          const start = Math.min(...spans.map(([from]) => from));
+          const end = Math.max(...spans.map(([, to]) => to));
+          return Math.abs((start + end) / 2 - slotSize * (ix + 0.5));
+        });
+
+        expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
+      },
+    );
+
+    it.each(cases)(
+      '$direction $layout, 칸 $slot, thickness $thickness — 그린 사각형이 저장한 좌표와 같다',
+      (param) => {
+        drawGroup(param).forEach(({ bar, rects }) => {
+          expect(rects).toHaveLength(param.count);
+          expect(rects).toEqual(bar.data.map(({ xp, yp, w, h }) => [xp, yp, w, h]));
+        });
+      },
+    );
+
+    it.each([
+      { direction: '세로', isHorizontal: false },
+      { direction: '가로', isHorizontal: true },
+    ])('$direction 막대의 팁이 좁은 칸에서도 막대 중심과 1px 이내다', ({ isHorizontal }) => {
+      const count = 144;
+      const [{ bar }] = drawGroup({
+        count, isHorizontal, seriesCount: 1, isExistGrp: true, thickness: 0.6,
+      });
+      const lastIndex = count - 1;
+      const dp = getTipPosition(bar, { count, isHorizontal }, lastIndex);
+
+      const { xp, yp, w, h } = bar.data[lastIndex];
+      const barCenter = isHorizontal ? yp + h / 2 : xp + w / 2;
+      expect(Math.abs(dp - barCenter)).toBeLessThanOrEqual(1);
+    });
+
+    it.each(cases)(
+      '$direction $layout, 칸 $slot, thickness $thickness — 막대 위의 커서를 놓치지 않는다',
+      (param) => {
+        drawGroup(param).forEach(({ bar }) => {
+          // 값 50 은 그림 영역의 절반이다. 막대 길이 안쪽을 고정하고 카테고리 축을 1px 씩 훑는다.
+          const pointsOnBar = Array.from({ length: AREA + 1 }, (_, pos) =>
+            (param.isHorizontal ? [100, pos] : [pos, 400]),
+          ).filter((point) => bar.data.some((item) => bar.isPointInBar(point, item)));
+          const missed = pointsOnBar.filter(
+            (point) => !bar.findGraphData(point, param.isHorizontal, undefined, false).hit,
+          );
+
+          expect(pointsOnBar.length).toBeGreaterThan(0);
+          expect(missed).toEqual([]);
+        });
+      },
+    );
+
+    describe('화면 배율', () => {
+      const single = { seriesCount: 1, isExistGrp: true };
+      const directions = [
+        { direction: '세로', isHorizontal: false },
+        { direction: '가로', isHorizontal: true },
+      ];
+      const getCenterOffsets = (bar, { count, isHorizontal }) =>
+        bar.data.map((item, ix) => {
+          const [start, end] = getSpan(item, isHorizontal);
+          return Math.abs((start + end) / 2 - (AREA / count) * (ix + 0.5));
+        });
+
+      it.each(directions.flatMap((direction) => [
+        { ...direction, pixelRatio: 1, limit: 0.5 },
+        { ...direction, pixelRatio: 2, limit: 0.25 },
+        { ...direction, pixelRatio: 3, limit: 1 / 6 },
+      ]))(
+        '$direction 막대, 배율 $pixelRatio — 막대 중심과 칸 중심의 차이가 화면 픽셀 반 개 이내다',
+        ({ limit, ...param }) => {
+          [250, 144, 125].forEach((count) => {
+            const [{ bar, rects }] = drawGroup({ ...single, ...param, count, thickness: 0.6 });
+
+            expect(Math.max(...getCenterOffsets(bar, { ...param, count })))
+              .toBeLessThanOrEqual(limit + 1e-9);
+            expect(rects).toEqual(bar.data.map(({ xp, yp, w, h }) => [xp, yp, w, h]));
+          });
+        },
+      );
+
+      it.each(directions.flatMap((direction) =>
+        [1, 1.25, 1.5, 2, 2.5, 3].map((pixelRatio) => ({ ...direction, pixelRatio }))))(
+        '$direction 막대, 배율 $pixelRatio — thickness 1 인 막대 사이가 벌어지지 않는다',
+        (param) => {
+          [250, 183, 144, 125].forEach((count) => {
+            const [{ bar }] = drawGroup({ ...single, ...param, count, thickness: 1 });
+            const spans = bar.data.map((item) => getSpan(item, param.isHorizontal));
+            const gaps = spans.slice(1).map(([start], ix) => start - spans[ix][1]);
+
+            expect(Math.max(...gaps)).toBeLessThanOrEqual(1e-9);
+          });
+        },
+      );
+
+      it.each(directions.flatMap((direction) =>
+        layouts.flatMap((layout) =>
+          [1, 2, 3].map((pixelRatio) => ({ ...direction, ...layout, pixelRatio })))))(
+        '$direction $layout, 배율 $pixelRatio — 첫 막대와 마지막 막대가 그림 영역 안에 있다',
+        (param) => {
+          [250, 183, 160, 144, 135, 125].forEach((count) => {
+            const group = drawGroup({ ...param, count, thickness: 1 });
+            const edges = group.flatMap(({ bar }) =>
+              bar.data.flatMap((item) => getSpan(item, param.isHorizontal)));
+
+            expect(Math.min(...edges)).toBeGreaterThanOrEqual(0);
+            expect(Math.max(...edges)).toBeLessThanOrEqual(AREA);
+            group.forEach(({ bar, rects }) => {
+              expect(rects).toEqual(bar.data.map(({ xp, yp, w, h }) => [xp, yp, w, h]));
+            });
+          });
+        },
+      );
+
+      it.each(directions.flatMap((direction) =>
+        [2, 3].map((pixelRatio) => ({ ...direction, pixelRatio }))))(
+        '$direction 막대, 배율 $pixelRatio — 그림 영역의 끝이 소수 px 여도 양 끝 막대가 칸과 팁에서 벗어나지 않는다',
+        (param) => {
+          const start = 37.3;
+          [420.45, 330.2, 500.95].forEach((area) => {
+            [120, 140, 204].forEach((count) => {
+              const [{ bar }] = drawGroup({
+                ...single, ...param, count, thickness: 1, start, area,
+              });
+
+              [0, count - 1].forEach((index) => {
+                const { xp, yp, w, h } = bar.data[index];
+                const [from, to] = getSpan(bar.data[index], param.isHorizontal, start, area);
+                const barCenter = param.isHorizontal ? yp + h / 2 : xp + w / 2;
+                const tip = getTipPosition(bar, { ...param, count }, index);
+
+                expect(from).toBeGreaterThanOrEqual(-1e-9);
+                expect(to).toBeLessThanOrEqual(area + 1e-9);
+                expect(Math.abs((from + to) / 2 - (area / count) * (index + 0.5)))
+                  .toBeLessThanOrEqual(0.5 + 1e-9);
+                expect(Math.abs(tip - barCenter)).toBeLessThanOrEqual(1 + 1e-9);
+              });
+            });
+          });
+        },
+      );
+
+      it.each(directions)('$direction 막대, 배율 2 — 막대 위의 커서를 놓치지 않는다', (param) => {
+        const [{ bar }] = drawGroup({ ...single, ...param, count: 183, thickness: 1, pixelRatio: 2 });
+        const points = Array.from({ length: AREA * 2 + 1 }, (_, pos) =>
+          (param.isHorizontal ? [100, pos / 2] : [pos / 2, 400]),
+        ).filter((point) => bar.data.some((item) => bar.isPointInBar(point, item)));
+
+        expect(points.length).toBeGreaterThan(0);
+        expect(points.filter(
+          (point) => !bar.findGraphData(point, param.isHorizontal, undefined, false).hit,
+        )).toEqual([]);
+      });
+
+      it.each(directions.flatMap((direction) => [
+        { ...direction, count: 122, pixelRatio: 2, reason: '칸이 4px 를 넘으면' },
+        { ...direction, count: 144, pixelRatio: 0.5, reason: '배율이 1 보다 작으면' },
+        { ...direction, count: 144, pixelRatio: undefined, reason: '배율을 넘기지 않으면' },
+      ]))('$direction 막대, $reason 배율 1 과 같은 자리에 놓는다', (param) => {
+        const [{ rects }] = drawGroup({ ...single, ...param, thickness: 0.6 });
+        const [{ rects: expected }] = drawGroup({
+          ...single, ...param, thickness: 0.6, pixelRatio: 1,
+        });
+
+        expect(rects).toHaveLength(param.count);
+        expect(rects).toEqual(expected);
+      });
+    });
+
+    it('칸이 4px 를 넘으면 cPadRatio 로 구한 여백을 그대로 둔다', () => {
+      // 칸 5px, 비율 0.9 → 한쪽 여백 2.25px, 막대 폭 0.5px.
+      const [{ bar }] = drawGroup({
+        count: 100, isHorizontal: false, seriesCount: 1, isExistGrp: true, thickness: 'auto', cPadRatio: 0.9,
+      });
+
+      expect(bar.data[0].xp).toBe(2);
+      expect(bar.data[0].w).toBeCloseTo(0.5);
     });
   });
 

@@ -174,6 +174,7 @@ export function rasterSeries(snapshot, instances, ctx) {
       thickness: options.thickness,
       cPadRatio: options.cPadRatio,
       borderRadius: options.borderRadius,
+      pixelRatio: snapshot.pixelRatio,
       showSeriesCount,
       showIndex,
     });

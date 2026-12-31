@@ -133,6 +133,7 @@ class Line {
     const xScale = xArea / (xMax - xMin);
     const yScale = yArea / (yMax - yMin);
     const yMinOrZero = yMin || 0;
+    this.xTransform = { xsp, xScale, xMin };
 
     const getXPos = (val) => {
       if (val === null || val === undefined || val < xMin || val > xMax) {
@@ -173,6 +174,20 @@ class Line {
       this._lastScaleVersion = param.scaleVersion;
       this._lastGeomData = this.data;
     }
+  }
+
+  /**
+   * 반올림하기 전의 x 좌표를 반환한다. 그리는 좌표(xp)는 이 값보다 0~1.5px 오른쪽이라
+   * 커서에서 가장 가까운 라벨을 고르는 비교에 쓰면 앞 라벨이 선택된다.
+   * @param {import('../model/index').ChartSeriesDataPoint} point
+   * @returns {number|null}
+   */
+  getUnroundedX({ x, xp }) {
+    if (Util.isNullOrUndefined(xp) || !this.xTransform) {
+      return xp;
+    }
+    const { xsp, xScale, xMin } = this.xTransform;
+    return xsp + xScale * (x - xMin);
   }
 
   /**

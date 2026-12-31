@@ -51,3 +51,20 @@ describe('render.unpack rasterSeries — selection 반영', () => {
     expect(param.selectLabel.option.use).toBe(false);
   });
 });
+
+describe('render.unpack rasterSeries — bar 배치 인자', () => {
+  it('snapshot.pixelRatio 를 bar 의 draw 에 전달', () => {
+    const draw = vi.fn();
+    const snapshot = {
+      pixelRatio: 2,
+      options: { horizontal: false },
+      seriesOrder: { line: [], bar: ['B1'], heatMap: [] },
+      chartRect: {},
+      labelOffset: {},
+      axesSteps: { x: [], y: [] },
+    };
+    rasterSeries(snapshot, { B1: { show: true, draw } }, {});
+
+    expect(draw.mock.calls[0][0].pixelRatio).toBe(2);
+  });
+});

@@ -104,19 +104,14 @@ class Bar {
     const dArea = isHorizontal ? yArea : xArea;
     const cArea = dArea / (totalCount || 1);
 
-    let cPad;
-    const isUnableToDrawCategoryPadding = param.cPadRatio >= 1 || param.cPadRatio <= 0;
-    if (isUnableToDrawCategoryPadding) {
-      cPad = 2;
-    } else {
-      cPad = Math.max((dArea * (param.cPadRatio / 2)) / totalCount, 2);
-    }
+    const cPad = this.calculateCategoryPadding(dArea, totalCount, param.cPadRatio);
+    const snapRatio = this.calculateSnapRatio(cPad, param.pixelRatio);
 
     let bArea;
     let w;
     let h;
 
-    bArea = cArea > cPad * 2 ? cArea - cPad * 2 : cArea;
+    bArea = cArea - cPad * 2;
     bArea = this.isExistGrp ? bArea : bArea / showSeriesCount;
 
     const size = this.calculateBarSize(thickness, bArea);
@@ -153,9 +148,11 @@ class Bar {
 
         if (isHorizontal) {
           x = xsp;
-          y = Math.round(categoryPoint - (bArea * barSeriesX - (h + bPad)));
+          const barPoint = categoryPoint - (bArea * barSeriesX - (h + bPad));
+          y = this.snapBarPoint(barPoint, snapRatio, ysp - dArea + h, ysp);
         } else {
-          x = Math.round(categoryPoint + (bArea * barSeriesX - (w + bPad)));
+          const barPoint = categoryPoint + (bArea * barSeriesX - (w + bPad));
+          x = this.snapBarPoint(barPoint, snapRatio, xsp, xsp + dArea - w);
           y = ysp;
         }
 
@@ -293,19 +290,14 @@ class Bar {
     const dArea = isHorizontal ? yArea : xArea;
     const cArea = dArea / (totalCount || 1);
 
-    let cPad;
-    const isUnableToDrawCategoryPadding = param.cPadRatio >= 1 || param.cPadRatio <= 0;
-    if (isUnableToDrawCategoryPadding) {
-      cPad = 2;
-    } else {
-      cPad = Math.max((dArea * (param.cPadRatio / 2)) / totalCount, 2);
-    }
+    const cPad = this.calculateCategoryPadding(dArea, totalCount, param.cPadRatio);
+    const snapRatio = this.calculateSnapRatio(cPad, param.pixelRatio);
 
     let bArea;
     let w;
     let h;
 
-    bArea = cArea > cPad * 2 ? cArea - cPad * 2 : cArea;
+    bArea = cArea - cPad * 2;
     bArea = this.isExistGrp ? bArea : bArea / showSeriesCount;
 
     const size = this.calculateBarSize(thickness, bArea);
@@ -340,9 +332,11 @@ class Bar {
         // 기본 위치 설정
         if (isHorizontal) {
           x = xsp;
-          y = Math.round(categoryPoint - (bArea * barSeriesX - (h + bPad)));
+          const barPoint = categoryPoint - (bArea * barSeriesX - (h + bPad));
+          y = this.snapBarPoint(barPoint, snapRatio, ysp - dArea + h, ysp);
         } else {
-          x = Math.round(categoryPoint + (bArea * barSeriesX - (w + bPad)));
+          const barPoint = categoryPoint + (bArea * barSeriesX - (w + bPad));
+          x = this.snapBarPoint(barPoint, snapRatio, xsp, xsp + dArea - w);
           y = ysp;
         }
 
@@ -612,7 +606,7 @@ class Bar {
         return item;
       }
 
-      const shouldGoRight = isHorizontal ? !(ey < yp) : sx + 4 < xp;
+      const shouldGoRight = isHorizontal ? !(ey < yp) : sx < xp;
 
       if (shouldGoRight) {
         s = m + 1;
@@ -802,6 +796,57 @@ class Bar {
     }
 
     ctx.restore();
+  }
+
+  /**
+   * Calculate padding on each side of a category slot
+   * 칸이 양쪽 여백보다 넓지 않으면 0 이다. 폭에서 빼지 못한 여백을 위치에만 더하면 막대가 칸 중앙에서 밀린다.
+   * @private
+   * @param {number} dArea - total drawing length along the category axis
+   * @param {number} totalCount - visible category count
+   * @param {number} cPadRatio - category padding ratio
+   * @returns {number} padding in px
+   */
+  calculateCategoryPadding(dArea, totalCount, cPadRatio) {
+    const isUnableToDrawCategoryPadding = cPadRatio >= 1 || cPadRatio <= 0;
+    const cPad = isUnableToDrawCategoryPadding
+      ? 2
+      : Math.max((dArea * (cPadRatio / 2)) / totalCount, 2);
+
+    return dArea / (totalCount || 1) > cPad * 2 ? cPad : 0;
+  }
+
+  /**
+   * Calculate how many steps 1px is divided into when snapping a bar's start position
+   * 여백을 두지 못할 만큼 좁은 칸은 정수 px 로 맞추면 막대 간격이 들쭉날쭉해 보여 화면 픽셀 단위로 맞춘다.
+   * 소수 배율은 내림한다. 그대로 쓰면 붙어 있는 막대 사이가 벌어진다.
+   * @private
+   * @param {number} cPad - category padding in px
+   * @param {number} [pixelRatio] - device pixel ratio
+   * @returns {number} steps per px (1 = integer px)
+   */
+  calculateSnapRatio(cPad, pixelRatio = 1) {
+    return cPad > 0 ? 1 : Math.max(Math.floor(pixelRatio), 1);
+  }
+
+  /**
+   * Snap a bar's start position
+   * 폭을 올림한 막대는 칸보다 넓을 수 있다. 화면 픽셀 단위로 맞추면 양 끝 막대가 그림 영역을 넘으므로 안쪽으로 옮긴다.
+   * 영역의 끝은 반올림하지 않는다. 끝까지 화면 픽셀에 맞추면 막대가 더 들어와 팁과 1px 넘게 어긋난다.
+   * @private
+   * @param {number} point - unsnapped start position
+   * @param {number} snapRatio - steps per px
+   * @param {number} min - smallest start position inside the drawing area
+   * @param {number} max - largest start position inside the drawing area
+   * @returns {number} snapped start position
+   */
+  snapBarPoint(point, snapRatio, min, max) {
+    if (snapRatio === 1) {
+      return Math.round(point);
+    }
+
+    const snapped = Math.round(point * snapRatio) / snapRatio;
+    return Math.max(Math.min(snapped, max), min);
   }
 
   /**

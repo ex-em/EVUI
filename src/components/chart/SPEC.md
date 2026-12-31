@@ -130,7 +130,7 @@ EXEM EVUI의 Canvas 기반 차트 컴포넌트(`<ev-chart>`)를 제공한다. li
 | chart.inspect.js | 콘솔 조회 진입점 — 요소 부착/해제(attachInspector/detachInspector), 전역 `__EVUI_CHART__`(list/logEmpty), 조회 객체(query/queryData/redraw, 상시 기록 없이 호출 시 dataSet 계산), realTimeScatter 빈 초 자동 로그(isEmptySecondLogOn/logEmptySeconds) |
 | chartZoom.core.js | EvChartZoom 클래스 — executeZoom(index filter), dragZoom(time축), 휠 이동, 줌 이력(zoomAreaMemory previous/current/latest), 줌 애니메이션 canvas, 툴바 아이콘 상태 |
 | uses.js | `DEFAULT_OPTIONS`/`DEFAULT_DATA`, normalizeData(비-변형)/cloneChartData(toRaw+불변날짜 예외)/mergeRealTimeScatterData(보류 증분 병합), useModel(옵션·데이터 정규화, eventListeners, click/dbl-click 200ms 구분), useWrapper(wrapper 크기 style), useZoomModel(EvChartZoom 생성·zoom 옵션/데이터 동기화·brushIdx watch) |
-| helpers/helpers.util.js | 색상 파싱·rgba 캐시(512), 라벨 sign 포맷(K/M/G/T/P), 텍스트 측정(canvas 싱글톤, worker-safe lazy), ellipsis truncate, coordinateKey(`x\|y`), showLabelTip, calcBoxDistance, calcExtraWidthLabel |
+| helpers/helpers.util.js | 색상 파싱·rgba 캐시(512), 라벨 sign 포맷(K/M/G/T/P), 텍스트 측정(canvas 싱글톤, worker-safe lazy), ellipsis truncate, coordinateKey(`x\|y`), showLabelTip, calcBoxDistance, getLabelPosition, calcExtraWidthLabel |
 | helpers/helpers.canvas.js | calculateX/Y/SubX(값→px, ceil/floor 양자화), drawPoint/drawPointBatch(+_appendPointPath 색상 그룹 배칭), roundedRect, createGradient |
 | helpers/helpers.constant.js | AXIS_UNITS, COLOR 팔레트(25색), LINE/BAR/PIE/AXIS/PLOT_LINE/PLOT_BAND/HEAT_MAP 시리즈·축 기본 옵션, TIME_INTERVALS, NICE_FRACTIONS |
 | element/ | 시리즈 타입별 래스터(line/bar/bar.time/pie/scatter/heatmap/tip) — 상세는 [./element/SPEC.md](./element/SPEC.md) |
