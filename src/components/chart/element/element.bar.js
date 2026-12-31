@@ -832,6 +832,7 @@ class Bar {
   /**
    * Snap a bar's start position
    * 폭을 올림한 막대는 칸보다 넓을 수 있다. 화면 픽셀 단위로 맞추면 양 끝 막대가 그림 영역을 넘으므로 안쪽으로 옮긴다.
+   * 영역의 끝은 반올림하지 않는다. 끝까지 화면 픽셀에 맞추면 막대가 더 들어와 팁과 1px 넘게 어긋난다.
    * @private
    * @param {number} point - unsnapped start position
    * @param {number} snapRatio - steps per px
@@ -844,8 +845,8 @@ class Bar {
       return Math.round(point);
     }
 
-    const step = Math.min(Math.round(point * snapRatio), Math.floor(max * snapRatio));
-    return Math.max(step, Math.ceil(min * snapRatio)) / snapRatio;
+    const snapped = Math.round(point * snapRatio) / snapRatio;
+    return Math.max(Math.min(snapped, max), min);
   }
 
   /**

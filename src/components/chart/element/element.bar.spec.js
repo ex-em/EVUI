@@ -353,6 +353,7 @@ describe('Bar Element', () => {
     /** 같은 칸에 놓이는 시리즈들을 그리고, 각 시리즈의 좌표와 실제 fillRect 인자를 함께 돌려준다. */
     const drawGroup = ({
       count, isHorizontal, seriesCount, isExistGrp, thickness, cPadRatio = 0, pixelRatio,
+      start = 0, area = AREA,
     }) => {
       const valueAxis = { graphMin: 0, graphMax: 100 };
       const categoryAxis = { graphMin: 0, graphMax: count - 1 };
@@ -367,7 +368,9 @@ describe('Bar Element', () => {
         const rects = [];
         bar.draw({
           ...baseParam({ ...makeCtx(), fillRect: (...rect) => rects.push(rect) }),
-          chartRect: { x1: 0, x2: AREA, y1: 0, y2: AREA, chartWidth: AREA, chartHeight: AREA },
+          chartRect: {
+            x1: start, x2: start + area, y1: start, y2: start + area, chartWidth: area, chartHeight: area,
+          },
           axesSteps: {
             x: [isHorizontal ? valueAxis : categoryAxis],
             y: [isHorizontal ? categoryAxis : valueAxis],
@@ -385,8 +388,31 @@ describe('Bar Element', () => {
     };
 
     // 카테고리 축 방향의 [시작, 끝]. 가로 막대는 아래에서 위로 쌓이므로 바닥 기준 거리로 바꾼다.
-    const getSpan = ({ xp, yp, w, h }, isHorizontal) =>
-      (isHorizontal ? [AREA - yp, AREA - (yp + h)] : [xp, xp + w]);
+    const getSpan = ({ xp, yp, w, h }, isHorizontal, start = 0, area = AREA) =>
+      (isHorizontal ? [start + area - yp, start + area - (yp + h)] : [xp - start, xp - start + w]);
+
+    const getTipPosition = (bar, { count, isHorizontal }, index) => {
+      const valueAxis = { graphMin: 0, graphMax: 100 };
+      const categoryAxis = { graphMin: 0, graphMax: count - 1 };
+      bar.minMax = { maxDomain: index, maxDomainIndex: index, maxX: 50, maxY: 50 };
+
+      return tipModules.calculateTipInfo.call(
+        {
+          options: { horizontal: isHorizontal, displayOverflow: false },
+          chartRect: bar.chartRect,
+          labelOffset: bar.labelOffset,
+          axesSteps: {
+            x: [isHorizontal ? valueAxis : categoryAxis],
+            y: [isHorizontal ? categoryAxis : valueAxis],
+          },
+          lastTip: { pos: null, value: null, label: null },
+          scrollbar: { x: {}, y: {} },
+        },
+        bar,
+        'max',
+        null,
+      ).dp;
+    };
 
     const slots = [
       { count: 250, slot: '2px' },
@@ -445,26 +471,7 @@ describe('Bar Element', () => {
         count, isHorizontal, seriesCount: 1, isExistGrp: true, thickness: 0.6,
       });
       const lastIndex = count - 1;
-      bar.minMax = { maxDomain: lastIndex, maxDomainIndex: lastIndex, maxX: 50, maxY: 50 };
-
-      const valueAxis = { graphMin: 0, graphMax: 100 };
-      const categoryAxis = { graphMin: 0, graphMax: lastIndex };
-      const { dp } = tipModules.calculateTipInfo.call(
-        {
-          options: { horizontal: isHorizontal, displayOverflow: false },
-          chartRect: bar.chartRect,
-          labelOffset: bar.labelOffset,
-          axesSteps: {
-            x: [isHorizontal ? valueAxis : categoryAxis],
-            y: [isHorizontal ? categoryAxis : valueAxis],
-          },
-          lastTip: { pos: null, value: null, label: null },
-          scrollbar: { x: {}, y: {} },
-        },
-        bar,
-        'max',
-        null,
-      );
+      const dp = getTipPosition(bar, { count, isHorizontal }, lastIndex);
 
       const { xp, yp, w, h } = bar.data[lastIndex];
       const barCenter = isHorizontal ? yp + h / 2 : xp + w / 2;
@@ -546,6 +553,34 @@ describe('Bar Element', () => {
             expect(Math.max(...edges)).toBeLessThanOrEqual(AREA);
             group.forEach(({ bar, rects }) => {
               expect(rects).toEqual(bar.data.map(({ xp, yp, w, h }) => [xp, yp, w, h]));
+            });
+          });
+        },
+      );
+
+      it.each(directions.flatMap((direction) =>
+        [2, 3].map((pixelRatio) => ({ ...direction, pixelRatio }))))(
+        '$direction 막대, 배율 $pixelRatio — 그림 영역의 끝이 소수 px 여도 양 끝 막대가 칸과 팁에서 벗어나지 않는다',
+        (param) => {
+          const start = 37.3;
+          [420.45, 330.2, 500.95].forEach((area) => {
+            [120, 140, 204].forEach((count) => {
+              const [{ bar }] = drawGroup({
+                ...single, ...param, count, thickness: 1, start, area,
+              });
+
+              [0, count - 1].forEach((index) => {
+                const { xp, yp, w, h } = bar.data[index];
+                const [from, to] = getSpan(bar.data[index], param.isHorizontal, start, area);
+                const barCenter = param.isHorizontal ? yp + h / 2 : xp + w / 2;
+                const tip = getTipPosition(bar, { ...param, count }, index);
+
+                expect(from).toBeGreaterThanOrEqual(-1e-9);
+                expect(to).toBeLessThanOrEqual(area + 1e-9);
+                expect(Math.abs((from + to) / 2 - (area / count) * (index + 0.5)))
+                  .toBeLessThanOrEqual(0.5 + 1e-9);
+                expect(Math.abs(tip - barCenter)).toBeLessThanOrEqual(1 + 1e-9);
+              });
             });
           });
         },
