@@ -351,7 +351,9 @@ describe('Bar Element', () => {
     const AREA = 500;
 
     /** 같은 칸에 놓이는 시리즈들을 그리고, 각 시리즈의 좌표와 실제 fillRect 인자를 함께 돌려준다. */
-    const drawGroup = ({ count, isHorizontal, seriesCount, isExistGrp, thickness, cPadRatio = 0 }) => {
+    const drawGroup = ({
+      count, isHorizontal, seriesCount, isExistGrp, thickness, cPadRatio = 0, pixelRatio,
+    }) => {
       const valueAxis = { graphMin: 0, graphMax: 100 };
       const categoryAxis = { graphMin: 0, graphMax: count - 1 };
 
@@ -375,6 +377,7 @@ describe('Bar Element', () => {
           showSeriesCount: seriesCount,
           thickness,
           cPadRatio,
+          pixelRatio,
         });
 
         return { bar, rects };
@@ -485,6 +488,95 @@ describe('Bar Element', () => {
         });
       },
     );
+
+    describe('화면 배율', () => {
+      const single = { seriesCount: 1, isExistGrp: true };
+      const directions = [
+        { direction: '세로', isHorizontal: false },
+        { direction: '가로', isHorizontal: true },
+      ];
+      const getCenterOffsets = (bar, { count, isHorizontal }) =>
+        bar.data.map((item, ix) => {
+          const [start, end] = getSpan(item, isHorizontal);
+          return Math.abs((start + end) / 2 - (AREA / count) * (ix + 0.5));
+        });
+
+      it.each(directions.flatMap((direction) => [
+        { ...direction, pixelRatio: 1, limit: 0.5 },
+        { ...direction, pixelRatio: 2, limit: 0.25 },
+        { ...direction, pixelRatio: 3, limit: 1 / 6 },
+      ]))(
+        '$direction 막대, 배율 $pixelRatio — 막대 중심과 칸 중심의 차이가 화면 픽셀 반 개 이내다',
+        ({ limit, ...param }) => {
+          [250, 144, 125].forEach((count) => {
+            const [{ bar, rects }] = drawGroup({ ...single, ...param, count, thickness: 0.6 });
+
+            expect(Math.max(...getCenterOffsets(bar, { ...param, count })))
+              .toBeLessThanOrEqual(limit + 1e-9);
+            expect(rects).toEqual(bar.data.map(({ xp, yp, w, h }) => [xp, yp, w, h]));
+          });
+        },
+      );
+
+      it.each(directions.flatMap((direction) =>
+        [1, 1.25, 1.5, 2, 2.5, 3].map((pixelRatio) => ({ ...direction, pixelRatio }))))(
+        '$direction 막대, 배율 $pixelRatio — thickness 1 인 막대 사이가 벌어지지 않는다',
+        (param) => {
+          [250, 183, 144, 125].forEach((count) => {
+            const [{ bar }] = drawGroup({ ...single, ...param, count, thickness: 1 });
+            const spans = bar.data.map((item) => getSpan(item, param.isHorizontal));
+            const gaps = spans.slice(1).map(([start], ix) => start - spans[ix][1]);
+
+            expect(Math.max(...gaps)).toBeLessThanOrEqual(1e-9);
+          });
+        },
+      );
+
+      it.each(directions.flatMap((direction) =>
+        layouts.flatMap((layout) =>
+          [1, 2, 3].map((pixelRatio) => ({ ...direction, ...layout, pixelRatio })))))(
+        '$direction $layout, 배율 $pixelRatio — 첫 막대와 마지막 막대가 그림 영역 안에 있다',
+        (param) => {
+          [250, 183, 160, 144, 135, 125].forEach((count) => {
+            const group = drawGroup({ ...param, count, thickness: 1 });
+            const edges = group.flatMap(({ bar }) =>
+              bar.data.flatMap((item) => getSpan(item, param.isHorizontal)));
+
+            expect(Math.min(...edges)).toBeGreaterThanOrEqual(0);
+            expect(Math.max(...edges)).toBeLessThanOrEqual(AREA);
+            group.forEach(({ bar, rects }) => {
+              expect(rects).toEqual(bar.data.map(({ xp, yp, w, h }) => [xp, yp, w, h]));
+            });
+          });
+        },
+      );
+
+      it.each(directions)('$direction 막대, 배율 2 — 막대 위의 커서를 놓치지 않는다', (param) => {
+        const [{ bar }] = drawGroup({ ...single, ...param, count: 183, thickness: 1, pixelRatio: 2 });
+        const points = Array.from({ length: AREA * 2 + 1 }, (_, pos) =>
+          (param.isHorizontal ? [100, pos / 2] : [pos / 2, 400]),
+        ).filter((point) => bar.data.some((item) => bar.isPointInBar(point, item)));
+
+        expect(points.length).toBeGreaterThan(0);
+        expect(points.filter(
+          (point) => !bar.findGraphData(point, param.isHorizontal, undefined, false).hit,
+        )).toEqual([]);
+      });
+
+      it.each(directions.flatMap((direction) => [
+        { ...direction, count: 122, pixelRatio: 2, reason: '칸이 4px 를 넘으면' },
+        { ...direction, count: 144, pixelRatio: 0.5, reason: '배율이 1 보다 작으면' },
+        { ...direction, count: 144, pixelRatio: undefined, reason: '배율을 넘기지 않으면' },
+      ]))('$direction 막대, $reason 배율 1 과 같은 자리에 놓는다', (param) => {
+        const [{ rects }] = drawGroup({ ...single, ...param, thickness: 0.6 });
+        const [{ rects: expected }] = drawGroup({
+          ...single, ...param, thickness: 0.6, pixelRatio: 1,
+        });
+
+        expect(rects).toHaveLength(param.count);
+        expect(rects).toEqual(expected);
+      });
+    });
 
     it('칸이 4px 를 넘으면 cPadRatio 로 구한 여백을 그대로 둔다', () => {
       // 칸 5px, 비율 0.9 → 한쪽 여백 2.25px, 막대 폭 0.5px.

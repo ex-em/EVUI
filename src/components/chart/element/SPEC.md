@@ -31,6 +31,7 @@ EvChart의 시리즈(그래프 본체)를 캔버스에 그리는 타입별 렌�
 - **수직/수평/스택 바 렌더**: `isHorizontal` 분기, 스택(`isExistGrp`)은 `item.b`(누적 base) 기준 위치 재계산. 값이 0이 아닌데 픽셀 크기가 0으로 떨어지면 최소 ±1px 보정(`w/h === null`인 range 밖 신호는 보정 제외).
 - **가시 인덱스 윈도우**: `minIndex/maxIndex`(axesSteps)가 지정되면 그 범위만 그린다. 빈 윈도우 sentinel `{ minIndex: 0, maxIndex: -1 }`은 0회 루프로 아무것도 그리지 않음. `visibleStartIndex`/`filteredCount`를 기록해 히트 테스트가 소비.
 - **두께 계산 `calculateBarSize`**: `'Npx'` 문자열이면 `min(bArea, N)`, 0~1 숫자면 `ceil(bArea × ratio)`, 그 외 bArea 전체.
+- **카테고리 축 위치**: 막대 시작 좌표는 정수 px 로 반올림한다. 칸이 4px 이하이면 여백(`cPad`)을 0 으로 두고, `param.pixelRatio` 를 내림한 배율(최소 1)로 화면 픽셀 단위까지 맞춘다. 막대가 하나인 칸에서 막대 중심과 칸 중심의 차이는 배율 1 에서 0.5px, 2 에서 0.25px 이내다. 다만 폭을 올림해 칸보다 넓어진 양 끝 막대는 그림 영역을 넘지 않게 안쪽으로 옮기므로 0.5px 까지 차이 날 수 있다. 배율을 넘기지 않으면 정수 px 다.
 - **값 라벨 `drawValueLabels`**: align start/center/out/end(기본). 스택 바에서 `out`은 미지원(console.warn 후 미표시). 텍스트가 막대 안에 들어가지 않으면 그리지 않음.
 - **borderRadius**: 라운드 사각형(차트 영역 clip 적용). 예외 발생 시 `fillRect` 폴백. 스택 바는 라운드 미적용.
 - **히트 테스트**: 가시 윈도우 범위에서 이진 탐색(`binarySearchBar`), 박스 내부 판정 `isPointInBar`. 박스 안이면 `hit`이자 `directHit`. `useIndicatorOnLabel` 경로는 dataIndex를 가시 윈도우로 clamp해 stale 기하 참조 방지.

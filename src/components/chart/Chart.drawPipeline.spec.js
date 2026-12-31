@@ -396,6 +396,34 @@ describe('epoch 경합 가드', () => {
 });
 
 /**
+ * bar 는 좁은 칸의 좌표를 화면 픽셀 단위로 맞춘다. 래스터(drawSeriesLayer)와 worker 경로의 hit-test
+ * 기하(computeSeriesGeometry)가 다른 배율을 받으면 그려진 막대와 판정 위치가 어긋난다.
+ */
+describe('bar 에 pixelRatio 전달', () => {
+  const makeBarChart = (bar) =>
+    Object.assign(Object.create(EvChart.prototype), {
+      pixelRatio: 2,
+      options: { maxTip: {}, thickness: 1, cPadRatio: 0, borderRadius: 0 },
+      seriesInfo: { charts: { pie: [], bar: ['b1'], line: [], scatter: [], heatMap: [] } },
+      seriesList: { b1: bar },
+    });
+
+  it('drawSeriesLayer 가 차트의 pixelRatio 를 넘긴다', () => {
+    const draw = vi.fn();
+    makeBarChart({ show: true, draw }).drawSeriesLayer({ id: 'buffer' });
+
+    expect(draw.mock.calls[0][0].pixelRatio).toBe(2);
+  });
+
+  it('computeSeriesGeometry 가 차트의 pixelRatio 를 넘긴다', () => {
+    const computeGeometry = vi.fn();
+    makeBarChart({ show: true, computeGeometry }).computeSeriesGeometry();
+
+    expect(computeGeometry.mock.calls[0][0].pixelRatio).toBe(2);
+  });
+});
+
+/**
  * worker 진입 가드: canRenderSeriesOnWorker 는 worker 재구성으로 동등 렌더 가능한
  * 프레임(line·bar(non-time)·heatMap, 숫자 축, hover/select/maxTip 없음)만 ok=true 를 준다.
  */
