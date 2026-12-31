@@ -731,33 +731,23 @@ const modules = {
     const pool = Array.isArray(prevData) ? prevData : null;
 
     data.forEach((curr, index) => {
-      // base(아래 스택) 위치: 부호별 누적 top 에서 O(1) 조회.
-      // 기존 bsIds 역방향 탐색과 동치 — 가장 최근에 갱신된 "보이는 동일부호 유효 base"가 곧 누적 top.
-      let bdata = (curr >= 0 ? posTop?.[index] : negTop?.[index]) ?? 0; // base(previous) series data
-      let odata = curr; // current series original data
-      let ldata = label[index]; // label data
-      let gdata = curr; // current series data which added previous series's value
+      let odata = curr;
+      let ldata = label[index];
 
-      if (bdata != null && ldata != null) {
-        if (gdata && typeof gdata === 'object' && ('x' in gdata || 'y' in gdata)) {
+      if (ldata != null) {
+        if (curr && typeof curr === 'object' && ('x' in curr || 'y' in curr)) {
           odata = isHorizontal ? curr.x : curr.y;
           ldata = isHorizontal ? curr.y : curr.x;
         }
 
-        const oData = odata?.value ?? odata;
-        if (sIdx > 0) {
-          if (oData != null) {
-            gdata = bdata + oData;
-          } else {
-            gdata = odata;
-          }
-        } else {
-          bdata = 0;
-          gdata = oData;
-        }
-
+        const value = odata !== null && typeof odata === 'object' ? odata.value : odata;
+        // updateStackTops 와 같은 원본 값의 부호로 누적 top 을 조회한다.
+        const top = value >= 0 ? posTop : negTop;
+        const bdata = sIdx > 0 ? (top?.[index] ?? 0) : 0;
+        const gdata = sIdx > 0 && value != null ? bdata + value : value;
+        const original = value == null ? null : odata;
         const reused = pool && pool[sdata.length];
-        sdata.push(this.addData(gdata, ldata, odata, bdata, reused || null));
+        sdata.push(this.addData(gdata, ldata, original, bdata, reused || null));
       }
     });
 
@@ -958,6 +948,9 @@ const modules = {
     if (odata !== null && typeof odata === 'object') {
       odataValue = odata.value;
       odataColor = odata.color;
+      if (dataTextColor === null) {
+        dataTextColor = odata.textColor ?? null;
+      }
     } else {
       odataValue = odata ?? null;
     }

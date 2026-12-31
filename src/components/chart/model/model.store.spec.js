@@ -1266,6 +1266,130 @@ describe('model.store createDataSet stack (누적 top 기반)', () => {
     expect(seriesList.s2.data[2].y).toBe(10);
   });
 
+  describe.each([
+    { direction: '세로', horizontal: false, valueAxis: 'y', labelAxis: 'x' },
+    { direction: '가로', horizontal: true, valueAxis: 'x', labelAxis: 'y' },
+  ])('$direction 막대의 누적 객체 값', ({ horizontal, valueAxis, labelAxis }) => {
+    const positions = (series) => series.data.map((point) => point[valueAxis]);
+
+    it('위층의 객체 값이 숫자처럼 쌓이고 축 최댓값에도 반영된다', () => {
+      const { store, seriesList, rawData } = buildStackStore(
+        [
+          { id: 's0', data: [3, 4] },
+          { id: 's1', data: [5, { value: 6, color: '#f00' }] },
+        ],
+        { horizontal },
+      );
+
+      store.createDataSet(rawData, [0, 1]);
+
+      expect(positions(seriesList.s1)).toEqual([8, 10]);
+      expect(bs(seriesList.s1)).toEqual([3, 4]);
+      expect(seriesList.s1.data[1]).toMatchObject({ [labelAxis]: 1, o: 6, dataColor: '#f00' });
+      expect(store.getStoreMinMax()[valueAxis][0].max).toBe(10);
+
+      rawData.s1[1] = 6;
+      store.createDataSet(rawData, [0, 1]);
+
+      expect(positions(seriesList.s1)).toEqual([8, 10]);
+      expect(bs(seriesList.s1)).toEqual([3, 4]);
+      expect(store.getStoreMinMax()[valueAxis][0].max).toBe(10);
+    });
+
+    it('가운데 층의 객체 값을 그 위 시리즈도 이어서 쌓는다', () => {
+      const { store, seriesList, rawData } = buildStackStore(
+        [
+          { id: 's0', data: [3, 4] },
+          { id: 's1', data: [5, { value: 6 }] },
+          { id: 's2', data: [2, 2] },
+        ],
+        { horizontal },
+      );
+
+      store.createDataSet(rawData, [0, 1]);
+
+      expect(positions(seriesList.s1)).toEqual([8, 10]);
+      expect(positions(seriesList.s2)).toEqual([10, 12]);
+      expect(bs(seriesList.s2)).toEqual([8, 10]);
+    });
+
+    it('양수, 음수, 0을 객체 값의 부호에 맞춰 쌓는다', () => {
+      const { store, seriesList, rawData } = buildStackStore(
+        [
+          { id: 's0', data: [-4, 3, -2, { value: 4 }] },
+          { id: 's1', data: [{ value: 6 }, { value: -2 }, { value: -3 }, { value: 0 }] },
+          { id: 's2', data: [1, 1, 1, 1] },
+        ],
+        { horizontal },
+      );
+
+      store.createDataSet(rawData, [0, 1, 2, 3]);
+
+      expect(positions(seriesList.s1)).toEqual([6, -2, -5, 4]);
+      expect(bs(seriesList.s1)).toEqual([0, 0, -2, 4]);
+      expect(positions(seriesList.s2)).toEqual([7, 4, 1, 5]);
+    });
+
+    it('{ value: null }은 null처럼 처리하고 위층 누적값에 영향을 주지 않는다', () => {
+      const { store, seriesList, rawData } = buildStackStore(
+        [
+          { id: 's0', data: [3, 4] },
+          { id: 's1', data: [5, null] },
+          { id: 's2', data: [2, 2] },
+        ],
+        { horizontal },
+      );
+      store.createDataSet(rawData, [0, 1]);
+      const missing = { ...seriesList.s1.data[1] };
+
+      rawData.s1[1] = { value: null };
+      store.createDataSet(rawData, [0, 1]);
+
+      expect(seriesList.s1.data[1]).toEqual(missing);
+      expect(positions(seriesList.s1)).toEqual([8, null]);
+      expect(positions(seriesList.s2)).toEqual([10, 6]);
+      expect(bs(seriesList.s2)).toEqual([8, 4]);
+    });
+
+    it('좌표 객체도 값 축의 부호를 따르고 라벨은 좌표에서 가져온다', () => {
+      const { store, seriesList, rawData } = buildStackStore(
+        [
+          { id: 's0', data: [4] },
+          { id: 's1', data: [{ [valueAxis]: 6, [labelAxis]: 17 }] },
+        ],
+        { horizontal },
+      );
+
+      store.createDataSet(rawData, [0]);
+
+      expect(seriesList.s1.data[0]).toMatchObject({
+        [valueAxis]: 10,
+        [labelAxis]: 17,
+        o: 6,
+        b: 4,
+      });
+    });
+  });
+
+  it('위층의 텍스트 색상을 보존하고 같은 점에 숫자가 오면 색상을 초기화한다', () => {
+    const { store, seriesList, rawData } = buildStackStore([
+      { id: 's0', data: [3, { value: -4, textColor: '#00f' }] },
+      { id: 's1', data: [5, { value: -6, color: '#f00', textColor: '#0f0' }] },
+    ]);
+
+    store.createDataSet(rawData, [0, 1]);
+    const point = seriesList.s1.data[1];
+
+    expect(seriesList.s0.data[1].dataTextColor).toBe('#00f');
+    expect(point).toMatchObject({ y: -10, b: -4, dataColor: '#f00', dataTextColor: '#0f0' });
+
+    rawData.s1[1] = -6;
+    store.createDataSet(rawData, [0, 1]);
+
+    expect(seriesList.s1.data[1]).toBe(point);
+    expect(point).toMatchObject({ y: -10, b: -4, dataColor: null, dataTextColor: null });
+  });
+
   it('부호가 다른 base 는 건너뛰고 같은 부호의 누적 top 위에 쌓인다', () => {
     const { store, seriesList, rawData } = buildStackStore([
       { id: 's0', data: [10] }, // +
