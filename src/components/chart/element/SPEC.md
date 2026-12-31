@@ -23,6 +23,7 @@ EvChart의 시리즈(그래프 본체)를 캔버스에 그리는 타입별 렌�
 - **포인트 배칭**: 기본(circle) 스타일은 전 포인트를 단일 path에 모아 fill/stroke 1회. `NON_CIRCLE_POINT_STYLES`(triangle/rect/rectRounded/rectRot/cross/crossRot/star/line)는 focus/blur 그룹별 `Canvas.drawPointBatch` 1회씩.
 - **fill 렌더**: `fill` 옵션 시 non-null 구간을 `[start, end]` 세그먼트 목록으로 만들어 폐곡선 fill. `fill.gradient`면 세로 linear gradient. 음수 값 포함 시 바닥은 y=0 위치.
 - **기하 메모이즈**: `(dataEpoch, scaleVersion)` + `this.data` 참조가 직전과 같으면 computeGeometry skip. 버전 미전달 시 항상 재계산.
+- **반올림 전 x 좌표 `getUnroundedX(point)`**: 그리는 좌표(`xp`)는 올림과 0.5px 보정 때문에 실제 위치보다 0~1.5px 오른쪽이다. 커서에서 가장 가까운 라벨을 고를 때는 이 함수가 돌려주는 반올림 전 좌표를 쓴다. `computeGeometry` 가 `xp` 와 함께 저장한 변환식으로 계산하고, `xp` 가 null 이면 null 이다.
 - **히트 테스트**: X축 기준 이진 탐색으로 최근접 포인트 탐색(임계값 = 평균 데이터 간격). Y 거리 15px 이내면 `hit`, 포인트 중심 반경(`max(pointSize + LINE_OPTION.pointSize, highlight.maxSize)`) 이내면 `directHit`(combo에서 bar보다 line 우선 판정용). `findApproximateData`는 X·Y 유클리드 거리 기반 근사 탐색(간격 40% 또는 최소 10px 감지 범위, 5px 미만이면 hit).
 - **선택/범례 강조**: extent 3단계 — downplay(opacity 0.3, lineWidth ×1) / normal(1, ×1) / highlight(1, ×2). downplay 시 opacity는 `unSelectedOpacity`로 대체.
 

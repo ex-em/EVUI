@@ -838,6 +838,37 @@ describe('element.line geometry 메모이즈 (Step 1)', () => {
     expect(next[0].yp).toBeLessThan(50); // y=90 반영
   });
 
+  it('getUnroundedX 는 재계산·skip 뒤에도 xp 와 같은 스케일의 좌표를 반환한다', () => {
+    const data = [0, 1, 2, 3, 4].map((x) => ({ x, y: 10, o: 10 }));
+    const line = makeLine(data);
+    const widen = (p, chartWidth) => ({
+      ...p,
+      chartRect: { ...p.chartRect, x2: chartWidth, chartWidth },
+    });
+    const unrounded = () => data.map((point) => line.getUnroundedX(point));
+
+    line.computeGeometry(widen(param(1, 1), 101));
+    expect(unrounded()).toEqual([0, 25.25, 50.5, 75.75, 101]);
+    expect(data.map((point) => point.xp)).toEqual([0, 26, 51.5, 76, 101.5]);
+
+    line.computeGeometry(widen(param(1, 1), 201)); // 키가 같아 skip → xp 와 함께 그대로
+    expect(unrounded()).toEqual([0, 25.25, 50.5, 75.75, 101]);
+
+    line.computeGeometry(widen(param(1, 2), 201));
+    expect(unrounded()).toEqual([0, 50.25, 100.5, 150.75, 201]);
+  });
+
+  it('xp 가 없는 점(축 범위 밖·재계산 전)은 getUnroundedX 도 값을 내지 않는다', () => {
+    const data = [{ x: 0, y: 10, o: 10 }, { x: 9, y: 10, o: 10 }];
+    const line = makeLine(data);
+    line.computeGeometry(param(1, 1));
+    expect(line.getUnroundedX(data[1])).toBeNull();
+
+    data[0].x = 2;
+    data[0].xp = null; // 점 객체를 재사용하면 xp 가 비워진다
+    expect(line.getUnroundedX(data[0])).toBeNull();
+  });
+
   it('버전 미전달(canMemo=false) → 항상 재계산 (무회귀)', () => {
     const data = [{ x: 0, y: 10, o: 10 }, { x: 4, y: 30, o: 30 }];
     const line = makeLine(data);

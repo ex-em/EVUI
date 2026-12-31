@@ -1322,7 +1322,8 @@ const modules = {
         return s?.show && s?.data?.length > 0;
       });
       if (refSeriesID) {
-        const refData = this.seriesList[refSeriesID].data;
+        const refSeries = this.seriesList[refSeriesID];
+        const refData = refSeries.data;
         const clickPos = isHorizontal ? offset[1] : offset[0];
         let nearestDistance = Infinity;
         let nearestIndex = -1;
@@ -1336,12 +1337,7 @@ const modules = {
 
           const p = refData[i];
           if (hasValidData && p) {
-            let labelPos;
-            if (isHorizontal) {
-              labelPos = p.h ? p.yp + p.h / 2 : p.yp;
-            } else {
-              labelPos = p.w ? p.xp + p.w / 2 : p.xp;
-            }
+            const labelPos = Util.getLabelPosition(refSeries, p, isHorizontal);
             if (labelPos !== null && labelPos !== undefined) {
               const d = Math.abs(clickPos - labelPos);
               if (d < nearestDistance) {
