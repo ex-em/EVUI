@@ -103,7 +103,7 @@ EvChart 본체(캔버스 시리즈 렌더링)와 분리된 **부가 UI·인터�
 - bar 시리즈의 `data`가 `zoom.getRangeInfo`로 위임되면 `dragZoom`이 아이템의 `x`(라벨)로 줌 인덱스 범위를 잡는다. 막대 1개만 걸리면 드래그 위치에 가까운 쪽으로 한 칸 넓히고, `axesX[0].type`이 `time`이 아니면 아무것도 하지 않는다. (chartZoom.dragZoom.spec.js)
 - `dragSelection.use` + scatter/line/heatMap/수직 bar/콤보(`options.type` 미지정)에서만 mousedown이 드래그를 시작한다. `horizontal: true` bar·콤보와 `options.type: 'pie'`인 pie는 시작하지 않는다. `data.groups`(누적)는 판정에 관여하지 않아 누적 수직 bar도 시작하고, 누적 + `horizontal: true`는 시작하지 않는다. (plugins.interaction.spec.js)
 - `findHitItem`은 directHit > 일반 hit(거리순) > 거리 fallback 순으로 hitId를 정하고, all-null 라벨은 스냅 대상에서 제외한다(단 `disableNullLabelSnap` 시 synthetic item으로 label/index 전달). (plugins.interaction.spec.js)
-- 선 차트(영역·누적 포함)에서 hover·`mouse-move`·click 이 고르는 라벨은 커서 위치를 축 비율로 바꾼 값에서 가장 가까운 라벨과 같다. 툴팁이 뜨는 범위는 그려진 위치로 정한다. (plugins.interaction.closestLabel.spec.js)
+- 선 차트(영역·누적 포함)에서 hover·`mouse-move`·click 이 고르는 라벨은 커서 위치를 축 비율로 바꾼 값에서 가장 가까운 라벨과 같다. `selectLabel` click 이 다른 계산을 쓰는 경우는 예외다 — `useApproximateValue: true` 는 세로 거리도 함께 비교하고, 축에 라벨 배열이 있거나 스크롤바를 쓰면 축을 라벨 수로 나눈 칸으로 정한다. 툴팁이 뜨는 범위는 그려진 위치로 정한다. (plugins.interaction.closestLabel.spec.js)
 - `title.show` 토글 시 제목 DOM display와 wrapperDOM padding-top이 함께 전환된다. (수동 QA)
 - `doughnutHoleSize > 0`인 pie는 중앙이 `destination-out`으로 투명하게 뚫리고, `pieStroke.use` 시 내/외곽 테두리가 그려진다. (Chart.visual.spec.js / 수동 QA)
 - `sharedTooltip` 홀더를 공유한 차트들은 차트 수와 무관하게 `.ev-chart-tooltip` 1개를 쓰고, 소유권은 hover 차트로 옮겨간다. 비소유 차트의 숨김·클리어는 no-op 이고 destroy 는 공유 DOM 을 남긴 채 소유권만 해제한다. (plugins.tooltip.shared.spec.js)
